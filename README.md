@@ -1,0 +1,68 @@
+# Guarnieri Propiedades
+
+Sitio web y panel de administración de Guarnieri Propiedades, Balcarce 2080, Marcos Paz, Buenos Aires.
+
+Next.js 16 con Supabase (base de datos, cuentas y fotos). Pensado para desplegarse en Vercel.
+
+## Qué incluye
+
+**Sitio público**
+
+- Portada con buscador, propiedades destacadas, tasaciones y contacto con mapa.
+- Catálogo `/propiedades` con filtros por operación, tipo, dormitorios y texto.
+- Ficha de cada propiedad con galería, características, comodidades, mapa y botón de WhatsApp con el mensaje armado.
+- Formulario de consultas, botón flotante de WhatsApp, sitemap, robots y datos estructurados para Google.
+
+**Panel `/panel`**
+
+- **Resumen**: visitas, visitantes, clics en WhatsApp y consultas de los últimos 7, 30 o 90 días, comparados con el período anterior. Gráfico por día, propiedades más vistas y de dónde llega la gente (Instagram, Google, directo).
+- **Propiedades**: alta, edición, varias fotos por propiedad (se achican en el navegador y suben directo al almacenamiento), portada, destacadas, estado (disponible, reservada, vendida, alquilada), publicar u ocultar, eliminar.
+- **Consultas**: bandeja con respuesta por WhatsApp en un toque.
+- **Datos del sitio**: nombre, WhatsApp, teléfono, correo, Instagram, dirección y horario.
+
+### Cómo se miden las visitas
+
+Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla `gp_events`. No se guardan IP ni cookies: el visitante se identifica con un hash diario de IP + navegador, así que no se puede seguir a nadie de un día a otro. Se descartan robots, recargas de la misma página dentro de 30 minutos y las visitas del equipo con sesión iniciada.
+
+## Puesta en marcha
+
+1. Creá un proyecto en [Supabase](https://supabase.com) y ejecutá `supabase/schema.sql` en el editor SQL.
+2. En **Authentication > Users** creá la cuenta de cada persona del equipo. Copiá su UUID y dale acceso:
+
+   ```sql
+   insert into public.gp_staff (user_id) values ('UUID_DEL_USUARIO');
+   ```
+
+3. Importá el repositorio en Vercel y configurá las variables:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `NEXT_PUBLIC_SITE_URL` | Dominio del sitio, por ejemplo `https://guarnieripropiedades.com.ar` |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL de Supabase |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (anon / publishable) |
+   | `SUPABASE_SECRET_KEY` | Clave secreta (service_role). Solo servidor |
+   | `ANALYTICS_SALT` | Opcional: un texto al azar para las métricas |
+
+4. Entrá a `/login`, cargá la primera propiedad desde el panel y revisá los datos de contacto en **Datos del sitio**.
+
+## Desarrollo local
+
+```bash
+npm ci
+npm run dev
+```
+
+Sin `.env.local` el sitio arranca en **modo demostración**: muestra propiedades y métricas de ejemplo, el panel se abre sin contraseña y no se guarda nada. Este modo solo existe en desarrollo; en producción faltar una variable es un error.
+
+Para trabajar con datos reales copiá `.env.example` como `.env.local` y completalo.
+
+`npm run typecheck` verifica los tipos y `npm run build` el build de producción (necesita las variables de Supabase porque la portada se genera en el build).
+
+## Estructura
+
+- `app/` rutas: sitio público, `/panel`, `/login`, `/api/track`.
+- `features/catalog/` propiedades: datos, acciones, formulario, fotos, galería y tarjetas.
+- `features/analytics/` registro de visitas y consultas de métricas.
+- `features/contact/` consultas y datos del sitio.
+- `lib/` sesión, Supabase y configuración del sitio.
+- `supabase/schema.sql` esquema completo con permisos y funciones de métricas.
