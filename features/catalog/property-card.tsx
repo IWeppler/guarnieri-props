@@ -1,0 +1,46 @@
+import Image from "next/image";
+import Link from "next/link";
+import { badgeLabels, formatPrice, kinds, photoUrl, previewPhotos, statuses, type Property } from "./data";
+import { PropertyFacts } from "./property-facts";
+import { PropertyPreview } from "./property-preview";
+import { propertyLink } from "./property-link";
+
+/** Operación y, si ya no está disponible, su estado. */
+export function Badges({ property, inline = false }: { property: Property; inline?: boolean }) {
+  return (
+    <span className={"badges" + (inline ? " inline" : "")}>
+      <span className="badge-op">{badgeLabels[property.operation]}</span>
+      {property.status !== "disponible" && (
+        <span className={"badge-status " + property.status}>{statuses[property.status]}</span>
+      )}
+    </span>
+  );
+}
+
+export function PhotoOrPlaceholder({ property, path, sizes, priority = false }: {
+  property: Property; path: string | null; sizes: string; priority?: boolean;
+}) {
+  if (!path) return <div className="photo-empty" aria-hidden="true"><span>{kinds[property.kind]}</span></div>;
+  return <Image src={photoUrl(path)} alt={"Foto de " + property.title} fill sizes={sizes} preload={priority} />;
+}
+
+export function PropertyCard({ property, priority = false, returnUrl }: { property: Property; priority?: boolean; returnUrl?: string }) {
+  return (
+    <article id={"propiedad-" + property.id} className={"card" + (property.status !== "disponible" ? " is-closed" : "")}>
+      <PropertyPreview photos={previewPhotos(property)} title={property.title} className="card-photo"
+        placeholder={kinds[property.kind]} preload={priority}
+        sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 380px" />
+      <Badges property={property} />
+      <Link href={propertyLink(property.id, returnUrl)} className="card-link">
+        <div className="card-body">
+          <p className="card-price">{formatPrice(property.price, property.currency)}
+            {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}
+          </p>
+          <h3>{property.title}</h3>
+          <p className="card-place">{kinds[property.kind]} en {property.location}</p>
+          <PropertyFacts property={property} compact />
+        </div>
+      </Link>
+    </article>
+  );
+}

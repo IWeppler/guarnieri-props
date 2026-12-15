@@ -16,9 +16,19 @@ Next.js 16 con Supabase (base de datos, cuentas y fotos). Pensado para desplegar
 **Panel `/panel`**
 
 - **Resumen**: visitas, visitantes, clics en WhatsApp y consultas de los últimos 7, 30 o 90 días, comparados con el período anterior. Gráfico por día, propiedades más vistas y de dónde llega la gente (Instagram, Google, directo).
-- **Propiedades**: alta, edición, varias fotos por propiedad (se achican en el navegador y suben directo al almacenamiento), portada, destacadas, estado (disponible, reservada, vendida, alquilada), publicar u ocultar, eliminar.
+- **Propiedades**: alta, edición, varias fotos por propiedad, portada, destacadas, estado (disponible, reservada, vendida, alquilada), publicar u ocultar, eliminar.
 - **Consultas**: bandeja con respuesta por WhatsApp en un toque.
 - **Datos del sitio**: nombre, WhatsApp, teléfono, correo, Instagram, dirección y horario.
+
+### Fotos en WebP
+
+Las fotos JPG, PNG o WebP se achican a 1800 px en el navegador y se guardan en WebP, directo en Supabase Storage (sin pasar por el límite de 4,5 MB de Vercel). Si un navegador viejo no puede codificar WebP, la foto sube como JPEG y al guardar la propiedad el servidor la convierte a WebP con `sharp`. Next/Image además entrega cada foto al tamaño justo de la pantalla.
+
+### Supabase siempre activo
+
+El plan gratuito de Supabase pausa el proyecto después de 7 días sin actividad. `vercel.json` programa un cron diario (9 UTC) que llama a `/api/keep-alive`; esa ruta escribe en `gp_heartbeat` y lee las propiedades, así la base registra actividad todos los días. La ruta exige `CRON_SECRET`, que Vercel envía automáticamente en el encabezado `Authorization`.
+
+Para comprobarlo: en Vercel, **Settings > Cron Jobs > Run**, o mirá `select * from gp_heartbeat;` en Supabase.
 
 ### Cómo se miden las visitas
 
@@ -41,9 +51,12 @@ Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla 
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL de Supabase |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (anon / publishable) |
    | `SUPABASE_SECRET_KEY` | Clave secreta (service_role). Solo servidor |
+   | `CRON_SECRET` | Texto largo al azar. Protege el cron que mantiene activo Supabase |
    | `ANALYTICS_SALT` | Opcional: un texto al azar para las métricas |
 
 4. Entrá a `/login`, cargá la primera propiedad desde el panel y revisá los datos de contacto en **Datos del sitio**.
+
+Para habilitar la capacidad de cochera en un proyecto ya instalado, ejecutá [supabase/garage-capacity.sql](supabase/garage-capacity.sql) en el editor SQL. El panel permite cargar la cantidad al editar una propiedad.
 
 ## Desarrollo local
 

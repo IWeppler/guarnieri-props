@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Tokens de shadcn/ui con los colores de Guarnieri. El resto del diseño vive en styles.css. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted-bg);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+}
+
+:root {
+  --radius: 8px;
+  --background: #ffffff;
+  --foreground: #1f1419;
+  --popover: #ffffff;
+  --popover-foreground: #1f1419;
+  --primary: #930b53;
+  --primary-foreground: #ffffff;
+  --muted-bg: #f7f4f5;
+  --muted-foreground: #74656c;
+  --accent: #f7eef2;
+  --accent-foreground: #5c0733;
+  --border: #ebe4e7;
+  --input: #ddd3d8;
+  --ring: #930b53;
+}

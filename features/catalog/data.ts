@@ -1,0 +1,406 @@
+import { z } from "zod";
+import { env } from "@/lib/config";
+import { adminDb, demoMode, readPublicData } from "@/lib/supabase";
+import { demoProperties } from "./demo";
+
+import { kinds, operations, badgeLabels, statuses } from "./labels";
+
+export { kinds, operations, badgeLabels, statuses };
+
+type Keys<T> = [keyof T & string, ...(keyof T & string)[]];
+const keys = <T extends object>(o: T) => Object.keys(o) as Keys<T>;
+
+export const photoSchema = z.object({ id: z.uuid(), path: z.string(), position: z.number() });
+
+export const propertySchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  description: z.string(),
+  operation: z.enum(keys(operations)),
+  kind: z.enum(keys(kinds)),
+  status: z.enum(keys(statuses)),
+  location: z.string(),
+  address: z.string(),
+  price: z.coerce.number().nullable(),
+  currency: z.enum(["USD", "ARS"]),
+  rooms: z.number().nullable(),
+  bedrooms: z.number().nullable(),
+  bathrooms: z.number().nullable(),
+  covered_m2: z.coerce.number().nullable(),
+  total_m2: z.coerce.number().nullable(),
+  garage: z.boolean(),
+  garage_spaces: z.number().int().min(1).max(99).nullable().optional(),
+  amenities: z.array(z.string()),
+  featured: z.boolean(),
+  published: z.boolean(),
+  cover_path: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  gp_photos: z.array(photoSchema).default([]),
+});
+
+export type Property = z.infer<typeof propertySchema>;
+export type Photo = z.infer<typeof photoSchema>;
+
+// Lee la capacidad cuando está disponible en un catálogo actualizado.
+const withPhotos = "*,gp_photos(id,path,position)";
+
+export const pageSize = 12;
+
+export type CatalogFilters = {
+  operations?: Property["operation"][];
+  kinds?: Property["kind"][];
+  bedrooms?: number;
+  q?: string;
+  location?: string;
+  amenities?: string[];
+  currency?: Property["currency"];
+  maxPrice?: number;
+  order?: "menor" | "mayor" | "recientes";
+  includeReserved?: boolean;
+};
+
+function readChoices<T extends string>(param: string | string[] | undefined, options: Record<T, string>) {
+  const values = Array.isArray(param) ? param : param ? [param] : [];
+  const selected = [...new Set(values)].filter((value): value is T => Object.hasOwn(options, value));
+  return selected.length ? selected : undefined;
+}
+
+export function readFilters(params: Record<string, string | string[] | undefined>): CatalogFilters {
+  const one = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const bedrooms = Number(one(params.dormitorios));
+  const q = one(params.q)?.trim().slice(0, 60);
+  const location = one(params.ubicacion)?.trim().slice(0, 80);
+  const currency = one(params.moneda);
+  const order = one(params.orden);
+  const price = one(params.hasta) ?? "";
+  const maxPrice = /^(?:\d{1,12}|\d{1,3}(?:\.\d{3}){1,3})$/.test(price) ? Number(price.replaceAll(".", "")) : 0;
+  const amenityParams = params.comodidad ?? [];
+  const amenities = [...new Set((Array.isArray(amenityParams) ? amenityParams : [amenityParams])
+    .filter((value) => value.trim() && value.length <= 40))].slice(0, 31);
+  return {
+    operations: readChoices(params.operacion, operations),
+    kinds: readChoices(params.tipo, kinds),
+    bedrooms: Number.isInteger(bedrooms) && bedrooms > 0 && bedrooms < 10 ? bedrooms : undefined,
+    q: q || undefined,
+    location: location || undefined,
+    amenities: amenities.length ? amenities : undefined,
+    currency: currency === "USD" || currency === "ARS" ? currency : undefined,
+    maxPrice: (currency === "USD" || currency === "ARS") && maxPrice > 0 ? maxPrice : undefined,
+    order: order === "menor" || order === "mayor" || order === "recientes" ? order : undefined,
+    includeReserved: one(params.estado) === "reservadas",
+  };
+}
+
+function sortPhotos(property: Property): Property {
+  return { ...property, gp_photos: property.gp_photos.toSorted((a, b) => a.position - b.position) };
+}
+
+function fetchPublicProperties(params: Record<string, string>, count = false) {
+  const endpoint = new URL("/rest/v1/gp_properties", env("NEXT_PUBLIC_SUPABASE_URL"));
+  endpoint.search = new URLSearchParams({ select: withPhotos, published: "eq.true", ...params }).toString();
+  return readPublicData(endpoint, "properties", count);
+}
+
+async function readPublicProperties(response: Response): Promise<Property[]> {
+  if (!response.ok) throw new Error("No se pudo cargar el catálogo");
+  return propertySchema.array().parse(await response.json()).map(sortPhotos);
+}
+
+async function publicQuery(params: Record<string, string>): Promise<Property[]> {
+  return readPublicProperties(await fetchPublicProperties(params));
+}
+
+function statusFilter(includeReserved = false) {
+  return includeReserved ? "in.(disponible,reservada)" : "eq.disponible";
+}
+
+function words(value: string) {
+  return value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+// La búsqueda de Supabase usa comodines entre las palabras, también para barrios y ciudad.
+function containsWords(value: string, parts: string[]) {
+  const text = value.toLowerCase();
+  let start = 0;
+  for (const part of parts) {
+    const index = text.indexOf(part, start);
+    if (index === -1) return false;
+    start = index + part.length;
+  }
+  return true;
+}
+
+function matches(p: Property, f: CatalogFilters) {
+  const q = f.q?.toLowerCase();
+  return (p.status === "disponible" || (f.includeReserved === true && p.status === "reservada"))
+    && (!f.operations?.length || f.operations.includes(p.operation)) && (!f.kinds?.length || f.kinds.includes(p.kind))
+    && (!f.currency || p.currency === f.currency)
+    && (!f.maxPrice || (p.price !== null && p.price <= f.maxPrice))
+    && (!f.bedrooms || (p.bedrooms ?? 0) >= f.bedrooms)
+    && (!q || [p.title, p.location, p.address].some((value) => containsWords(value, words(q))))
+    && (!f.location || containsWords(p.location, words(f.location)))
+    && (!f.amenities || f.amenities.every((amenity) => p.amenities.includes(amenity)));
+}
+
+function queryFilters(filters: CatalogFilters) {
+  const params: Record<string, string> = { status: statusFilter(filters.includeReserved) };
+  if (filters.currency) params.currency = "eq." + filters.currency;
+  if (filters.maxPrice) params.price = "lte." + filters.maxPrice;
+  if (filters.operations?.length) params.operation = `in.(${filters.operations.join(",")})`;
+  if (filters.kinds?.length) params.kind = `in.(${filters.kinds.join(",")})`;
+  if (filters.bedrooms) params.bedrooms = "gte." + filters.bedrooms;
+  if (filters.amenities?.length) {
+    // La sintaxis de arrays de Postgres conserva comillas, comas y barras de cada etiqueta.
+    const values = filters.amenities.map((value) => JSON.stringify(value)).join(",");
+    params.amenities = "cs.{" + values + "}";
+  }
+  if (filters.q) {
+    const term = words(filters.q).join("*");
+    if (term) params.or = `(title.ilike.*${term}*,location.ilike.*${term}*,address.ilike.*${term}*)`;
+  }
+  if (filters.location) {
+    // Comas, espacios y otros signos funcionan como comodín: "Fisherton, Rosario" -> *Fisherton*Rosario*
+    const term = words(filters.location).join("*");
+    if (term) params.location = "ilike.*" + term + "*";
+  }
+  return params;
+}
+
+export async function getCatalog(page: number, filters: CatalogFilters): Promise<{ properties: Property[]; total: number }> {
+  if ((filters.amenities?.length ?? 0) > 30) return { properties: [], total: 0 };
+  const offset = (page - 1) * pageSize;
+  const priceOrder = filters.order === "menor" || filters.order === "mayor";
+  if (demoMode) {
+    const matching = demoProperties.filter((p) => p.published && matches(p, filters));
+    matching.sort((a, b) => {
+      if (priceOrder) {
+        if (a.currency !== b.currency) return b.currency.localeCompare(a.currency);
+        if (a.price !== b.price) {
+          if (a.price === null) return 1;
+          if (b.price === null) return -1;
+          return (a.price - b.price) * (filters.order === "menor" ? 1 : -1);
+        }
+      } else if (!filters.order && a.featured !== b.featured) return a.featured ? -1 : 1;
+      return b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+    });
+    return { properties: matching.slice(offset, offset + pageSize), total: matching.length };
+  }
+  // Cada moneda se ordena por separado. Nunca se comparan pesos con dólares.
+  const order = priceOrder
+    ? "currency.desc,price." + (filters.order === "menor" ? "asc" : "desc") + ".nullslast,"
+    : filters.order === "recientes" ? "" : "featured.desc,";
+  const response = await fetchPublicProperties({
+    ...queryFilters(filters), order: order + "created_at.desc,id", limit: String(pageSize), offset: String(offset),
+  }, true);
+  const total = Number(response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1]);
+  if (!Number.isSafeInteger(total)) throw new Error("No se pudo contar las propiedades");
+  // PostgREST responde 416 si la página pedida queda fuera del rango de resultados.
+  const properties = response.status === 416 ? [] : await readPublicProperties(response);
+  return { properties, total };
+}
+
+/** Comodidades del catálogo completo. El filtro usa las etiquetas guardadas en cada ficha. */
+export async function getAmenityOptions(includeReserved = false): Promise<string[]> {
+  const options = new Set<string>();
+  if (demoMode) {
+    for (const property of demoProperties) {
+      if (property.published && matches(property, { includeReserved })) for (const amenity of property.amenities) options.add(amenity);
+    }
+  } else {
+    const batchSize = 500;
+    for (let offset = 0; ; offset += batchSize) {
+      const response = await fetchPublicProperties({
+        select: "amenities", status: statusFilter(includeReserved), order: "id", limit: String(batchSize), offset: String(offset),
+      }).catch(() => null);
+      if (!response?.ok) break;
+      const rows = await response.json() as { amenities: string[] }[];
+      for (const row of rows) for (const amenity of row.amenities) options.add(amenity);
+      if (rows.length < batchSize) break;
+    }
+  }
+  return [...options].filter((value) => value.trim() && value.length <= 40).sort((a, b) => a.localeCompare(b, "es"));
+}
+
+/** Localidades con propiedades publicadas y cuántas hay en cada una (para el buscador). */
+export async function getLocations(filters: CatalogFilters = {}): Promise<{ name: string; count: number }[]> {
+  const otherFilters = { ...filters, location: undefined };
+  const names: string[] = [];
+  if (demoMode) {
+    names.push(...demoProperties.filter((p) => p.published && matches(p, otherFilters)).map((p) => p.location));
+  } else {
+    for (let offset = 0; ; offset += 500) {
+      const response = await fetchPublicProperties({
+        ...queryFilters(otherFilters), select: "location", order: "id", limit: "500", offset: String(offset),
+      }).catch(() => null);
+      if (!response?.ok) return [];
+      const rows = await response.json() as { location: string }[];
+      names.push(...rows.map((row) => row.location));
+      if (rows.length < 500) break;
+    }
+  }
+  const unique = new Set(names);
+  return [...unique].map((name) => {
+    const parts = words(name);
+    return { name, count: names.filter((value) => containsWords(value, parts)).length };
+  })
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
+}
+
+/** La vidriera prioriza las destacadas con foto. Las demás se muestran por fecha. */
+export async function getShowcase() {
+  const pool = demoMode ? [] : await publicQuery({
+    order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: "eq.disponible", limit: "9",
+  });
+  const lead = pool.find((p) => p.featured && (p.kind === "casa" || p.kind === "quinta"));
+  return (lead ? [lead, ...pool.filter((p) => p.id !== lead.id)] : pool).slice(0, 3);
+}
+
+export async function getLatest(limit = 9): Promise<Property[]> {
+  if (demoMode) return demoProperties.filter((p) => p.published && p.status === "disponible").slice(0, limit);
+  return publicQuery({ order: "created_at.desc,id", status: "eq.disponible", limit: String(limit) });
+}
+
+export async function getPublicProperty(id: string): Promise<Property | undefined> {
+  if (!z.uuid().safeParse(id).success) return undefined;
+  if (demoMode) return demoProperties.find((p) => p.id === id);
+  const [property] = await publicQuery({ id: "eq." + id, limit: "1" });
+  return property;
+}
+
+export async function getRelatedProperties(property: Property): Promise<Property[]> {
+  const limit = 3;
+  const candidates = demoMode
+    ? demoProperties.filter((item) => item.published && item.status === "disponible" && item.id !== property.id)
+    : [];
+  const query = (filters: Record<string, string>, count = limit) => publicQuery({
+    ...filters,
+    id: "neq." + property.id,
+    status: "eq.disponible",
+    order: "created_at.desc,id",
+    limit: String(count),
+  });
+  const groups = [
+    [["operation", property.operation], ["location", property.location]],
+    [["operation", property.operation], ["kind", property.kind]],
+    [["operation", property.operation]],
+  ] as const;
+  const results = await Promise.all(groups.map((filters) => {
+    if (demoMode) {
+      return candidates.filter((item) => filters.every(([key, value]) => item[key] === value)).slice(0, limit);
+    }
+    return query(Object.fromEntries(filters.map(([key, value]) => [key, "eq." + value])));
+  }));
+  const related = new Map(results.flat().map((item) => [item.id, item]));
+
+  // Una localidad también puede figurar como "Barrio, Ciudad" en el catálogo.
+  const city = property.location.split(",").at(-1)?.trim();
+  const cityPattern = city?.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join("*");
+  if (related.size < limit && city && cityPattern) {
+    const nearby = demoMode
+      ? candidates.filter((item) => item.location.split(",").at(-1)?.trim().toLowerCase() === city.toLowerCase()).slice(0, limit)
+      : await query({
+          or: `(location.ilike.${cityPattern},location.ilike."*, ${cityPattern}")`,
+        });
+    for (const item of nearby) related.set(item.id, item);
+  }
+
+  return Array.from(related.values()).slice(0, limit);
+}
+
+export async function getPublishedIds(): Promise<{ id: string; updated_at: string }[]> {
+  if (demoMode) return demoProperties;
+  const endpoint = new URL("/rest/v1/gp_properties", env("NEXT_PUBLIC_SUPABASE_URL"));
+  endpoint.search = new URLSearchParams({ select: "id,updated_at", published: "eq.true", limit: "1000" }).toString();
+  const response = await fetch(endpoint, {
+    headers: { apikey: env("NEXT_PUBLIC_SUPABASE_ANON_KEY") },
+    next: { revalidate: 3600, tags: ["properties"] },
+  });
+  return response.ok ? ((await response.json()) as { id: string; updated_at: string }[]) : [];
+}
+
+// --- Panel (llamar solo después de requireAdmin) ------------------------------
+
+export type AdminFilters = { q?: string; ver?: "publicadas" | "borradores"; operation?: string; kind?: string; status?: string; featured?: boolean };
+
+export function readAdminFilters(params: Record<string, string | string[] | undefined>): AdminFilters {
+  const one = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  const ver = one(params.ver);
+  const operation = one(params.operacion), kind = one(params.tipo), status = one(params.estado);
+  return {
+    q: one(params.q)?.trim().slice(0, 60) || undefined,
+    ver: ver === "publicadas" || ver === "borradores" ? ver : undefined,
+    operation: operation && operation in operations ? operation : undefined,
+    kind: kind && kind in kinds ? kind : undefined,
+    status: status && status in statuses ? status : undefined,
+    featured: one(params.destacadas) === "si" ? true : undefined,
+  };
+}
+
+export async function getAdminProperties(page: number, f: AdminFilters = {}): Promise<Property[]> {
+  const offset = (page - 1) * pageSize;
+  if (demoMode) return demoProperties.slice(offset, offset + pageSize + 1);
+  let query = adminDb().from("gp_properties").select(withPhotos);
+  if (f.ver) query = query.eq("published", f.ver === "publicadas");
+  if (f.operation) query = query.eq("operation", f.operation);
+  if (f.kind) query = query.eq("kind", f.kind);
+  if (f.status) query = query.eq("status", f.status);
+  if (f.featured) query = query.eq("featured", true);
+  if (f.q) {
+    const term = "%" + f.q.replace(/[%_,()\\]/g, " ") + "%";
+    query = query.or("title.ilike." + term + ",location.ilike." + term + ",address.ilike." + term);
+  }
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id")
+    .range(offset, offset + pageSize);
+  if (error) throw new Error("No se pudieron cargar las propiedades");
+  return propertySchema.array().parse(data).map(sortPhotos);
+}
+
+export async function getAdminProperty(id: string): Promise<Property | undefined> {
+  if (!z.uuid().safeParse(id).success) return undefined;
+  if (demoMode) return demoProperties.find((p) => p.id === id);
+  const { data, error } = await adminDb().from("gp_properties").select(withPhotos).eq("id", id).maybeSingle();
+  if (error) throw new Error("No se pudo cargar la propiedad");
+  return data ? sortPhotos(propertySchema.parse(data)) : undefined;
+}
+
+// --- Formato -----------------------------------------------------------------
+
+export function photoUrl(path: string) {
+  return new URL("/storage/v1/object/public/gp-photos/" + path.split("/").map(encodeURIComponent).join("/"),
+    env("NEXT_PUBLIC_SUPABASE_URL")).href;
+}
+
+export function coverPath(property: Property) {
+  return property.cover_path ?? property.gp_photos[0]?.path ?? null;
+}
+
+export function previewPhotos(property: Property) {
+  const paths = new Set([coverPath(property), ...property.gp_photos.map((photo) => photo.path)]);
+  return Array.from(paths).filter((path) => path !== null).map(photoUrl);
+}
+
+const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+
+export function formatPrice(price: number | null, currency: string) {
+  if (price === null) return "Consultar precio";
+  return (currency === "USD" ? "U$S " : "$ ") + number.format(price);
+}
+
+export function formatArea(m2: number | null) {
+  return m2 === null ? null : number.format(m2) + " m²";
+}
+
+/** Datos clave en el orden en que se leen en una ficha. */
+export type PropertyFactType = "bedrooms" | "bathrooms" | "rooms" | "garage" | "covered" | "total";
+
+export function keyFacts(p: Property) {
+  const facts: { type: PropertyFactType; label: string; value: string }[] = [];
+  if (p.bedrooms) facts.push({ type: "bedrooms", label: p.bedrooms === 1 ? "dormitorio" : "dormitorios", value: String(p.bedrooms) });
+  if (p.bathrooms) facts.push({ type: "bathrooms", label: p.bathrooms === 1 ? "baño" : "baños", value: String(p.bathrooms) });
+  if (p.rooms) facts.push({ type: "rooms", label: p.rooms === 1 ? "ambiente" : "ambientes", value: String(p.rooms) });
+  if (p.garage) facts.push({ type: "garage", label: "Cochera", value: p.garage_spaces?.toString() ?? "" });
+  if (p.covered_m2) facts.push({ type: "covered", label: "cubiertos", value: formatArea(p.covered_m2)! });
+  if (p.total_m2) facts.push({ type: "total", label: p.kind === "terreno" || p.kind === "campo" ? "de superficie" : "de terreno", value: formatArea(p.total_m2)! });
+  return facts;
+}
