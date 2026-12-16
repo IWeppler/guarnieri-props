@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatPrice, kinds, previewPhotos, type Property } from "./data";
+import { formatPrice, kinds, previewPhotos, type PropertyListing } from "./data";
 import { PropertyFacts } from "./property-facts";
 import { PropertyPreview } from "./property-preview";
 
@@ -9,7 +9,7 @@ const opWords = { venta: "en venta", alquiler: "por mes", temporario: "alquiler 
  * "La vidriera": las propiedades seleccionadas como fotos grandes de distinto tamaño,
  * como la vidriera de una inmobiliaria de barrio. Solo la primera carga con prioridad.
  */
-export function HeroWindow({ properties }: { properties: Property[] }) {
+export function HeroWindow({ properties }: { properties: PropertyListing[] }) {
   if (!properties.length) return null;
   return (
     <div className="window" data-count={properties.length}>

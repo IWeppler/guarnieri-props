@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClockIcon, InstagramIcon, MailIcon, PinIcon, WhatsAppIcon } from "@/app/components/icons";
@@ -11,6 +12,17 @@ import { TeamPhoto } from "@/features/contact/team-photo";
 import { getSettings, mapsLink, siteUrl, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings();
+  const title = settings.name + " | Inmobiliaria en Marcos Paz";
+  const description = "Propiedades en venta y alquiler en Marcos Paz y Zona Oeste. Encontrá casas, terrenos y quintas, coordiná una visita o pedí una tasación.";
+  return {
+    title: { absolute: title }, description, alternates: { canonical: "/" },
+    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: "/", title, description, images: ["/logo.png"] },
+    twitter: { card: "summary", title, description, images: ["/logo.png"] },
+  };
+}
 
 const shortcuts = [
   { href: "/propiedades?tipo=casa&operacion=venta", label: "Casas en venta" },
@@ -35,8 +47,12 @@ export default async function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "RealEstateAgent",
+    "@id": siteUrl + "/#inmobiliaria",
     name: settings.name,
-    url: siteUrl,
+    url: siteUrl + "/",
+    image: siteUrl + "/logo.png",
+    description: settings.tagline,
+    ...(settings.email ? { email: settings.email } : {}),
     telephone: "+" + settings.whatsapp,
     address: { "@type": "PostalAddress", streetAddress: settings.address, addressLocality: "Marcos Paz", addressRegion: "Buenos Aires", addressCountry: "AR" },
     ...(settings.instagram ? { sameAs: ["https://www.instagram.com/" + settings.instagram + "/"] } : {}),

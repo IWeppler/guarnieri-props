@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { z } from "zod";
 import { env } from "@/lib/config";
 import { adminDb, demoMode, readPublicData } from "@/lib/supabase";
@@ -42,8 +43,13 @@ export const propertySchema = z.object({
 export type Property = z.infer<typeof propertySchema>;
 export type Photo = z.infer<typeof photoSchema>;
 
-// Lee la capacidad cuando está disponible en un catálogo actualizado.
 const withPhotos = "*,gp_photos(id,path,position)";
+const listingSchema = propertySchema.omit({ description: true, amenities: true, published: true, created_at: true, updated_at: true });
+export type PropertyListing = z.infer<typeof listingSchema>;
+
+const listingColumns = Object.keys(listingSchema.shape).filter((column) => column !== "gp_photos" && column !== "garage_spaces");
+const listingSelect = [...listingColumns, "garage_spaces", "gp_photos(id,path,position)"].join(",");
+const legacyListingSelect = [...listingColumns, "gp_photos(id,path,position)"].join(",");
 
 export const pageSize = 12;
 
@@ -92,23 +98,34 @@ export function readFilters(params: Record<string, string | string[] | undefined
   };
 }
 
-function sortPhotos(property: Property): Property {
+function sortPhotos<T extends { gp_photos: Photo[] }>(property: T): T {
   return { ...property, gp_photos: property.gp_photos.toSorted((a, b) => a.position - b.position) };
 }
 
 function fetchPublicProperties(params: Record<string, string>, count = false) {
   const endpoint = new URL("/rest/v1/gp_properties", env("NEXT_PUBLIC_SUPABASE_URL"));
-  endpoint.search = new URLSearchParams({ select: withPhotos, published: "eq.true", ...params }).toString();
+  endpoint.search = new URLSearchParams({ published: "eq.true", ...params }).toString();
   return readPublicData(endpoint, "properties", count);
 }
 
-async function readPublicProperties(response: Response): Promise<Property[]> {
-  if (!response.ok) throw new Error("No se pudo cargar el catálogo");
-  return propertySchema.array().parse(await response.json()).map(sortPhotos);
+async function fetchPublicListings(params: Record<string, string>, count = false) {
+  const response = await fetchPublicProperties({ ...params, select: listingSelect }, count);
+  if (response.status === 400) {
+    const error = await response.clone().json().catch(() => null);
+    if (error?.code === "42703" && typeof error.message === "string" && error.message.includes("garage_spaces")) {
+      return fetchPublicProperties({ ...params, select: legacyListingSelect }, count);
+    }
+  }
+  return response;
 }
 
-async function publicQuery(params: Record<string, string>): Promise<Property[]> {
-  return readPublicProperties(await fetchPublicProperties(params));
+async function readPublicListings(response: Response): Promise<PropertyListing[]> {
+  if (!response.ok) throw new Error("No se pudo cargar el catálogo");
+  return listingSchema.array().parse(await response.json()).map(sortPhotos);
+}
+
+async function publicListings(params: Record<string, string>): Promise<PropertyListing[]> {
+  return readPublicListings(await fetchPublicListings(params));
 }
 
 function statusFilter(includeReserved = false) {
@@ -120,8 +137,7 @@ function words(value: string) {
 }
 
 // La búsqueda de Supabase usa comodines entre las palabras, también para barrios y ciudad.
-function containsWords(value: string, parts: string[]) {
-  const text = value.toLowerCase();
+function containsWords(text: string, parts: string[]) {
   let start = 0;
   for (const part of parts) {
     const index = text.indexOf(part, start);
@@ -138,8 +154,8 @@ function matches(p: Property, f: CatalogFilters) {
     && (!f.currency || p.currency === f.currency)
     && (!f.maxPrice || (p.price !== null && p.price <= f.maxPrice))
     && (!f.bedrooms || (p.bedrooms ?? 0) >= f.bedrooms)
-    && (!q || [p.title, p.location, p.address].some((value) => containsWords(value, words(q))))
-    && (!f.location || containsWords(p.location, words(f.location)))
+    && (!q || [p.title, p.location, p.address].some((value) => containsWords(value.toLowerCase(), words(q))))
+    && (!f.location || containsWords(p.location.toLowerCase(), words(f.location)))
     && (!f.amenities || f.amenities.every((amenity) => p.amenities.includes(amenity)));
 }
 
@@ -147,12 +163,12 @@ function queryFilters(filters: CatalogFilters) {
   const params: Record<string, string> = { status: statusFilter(filters.includeReserved) };
   if (filters.currency) params.currency = "eq." + filters.currency;
   if (filters.maxPrice) params.price = "lte." + filters.maxPrice;
-  if (filters.operations?.length) params.operation = `in.(${filters.operations.join(",")})`;
-  if (filters.kinds?.length) params.kind = `in.(${filters.kinds.join(",")})`;
+  if (filters.operations?.length) params.operation = `in.(${filters.operations.toSorted().join(",")})`;
+  if (filters.kinds?.length) params.kind = `in.(${filters.kinds.toSorted().join(",")})`;
   if (filters.bedrooms) params.bedrooms = "gte." + filters.bedrooms;
   if (filters.amenities?.length) {
     // La sintaxis de arrays de Postgres conserva comillas, comas y barras de cada etiqueta.
-    const values = filters.amenities.map((value) => JSON.stringify(value)).join(",");
+    const values = filters.amenities.toSorted().map((value) => JSON.stringify(value)).join(",");
     params.amenities = "cs.{" + values + "}";
   }
   if (filters.q) {
@@ -167,7 +183,17 @@ function queryFilters(filters: CatalogFilters) {
   return params;
 }
 
-export async function getCatalog(page: number, filters: CatalogFilters): Promise<{ properties: Property[]; total: number }> {
+// PostgREST devuelve 206 cuando hay más resultados. Next solo cachea HTTP 200 en fetch.
+const readCatalogPage = unstable_cache(async (params: Record<string, string>) => {
+  const response = await fetchPublicListings(params, true);
+  const total = Number(response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1]);
+  if (!Number.isSafeInteger(total)) throw new Error("No se pudo contar las propiedades");
+  // PostgREST responde 416 si la página pedida queda fuera del rango de resultados.
+  const properties = response.status === 416 ? [] : await readPublicListings(response);
+  return { properties, total };
+}, ["catalog-page"], { revalidate: 60, tags: ["properties"] });
+
+export async function getCatalog(page: number, filters: CatalogFilters): Promise<{ properties: PropertyListing[]; total: number }> {
   if ((filters.amenities?.length ?? 0) > 30) return { properties: [], total: 0 };
   const offset = (page - 1) * pageSize;
   const priceOrder = filters.order === "menor" || filters.order === "mayor";
@@ -190,14 +216,24 @@ export async function getCatalog(page: number, filters: CatalogFilters): Promise
   const order = priceOrder
     ? "currency.desc,price." + (filters.order === "menor" ? "asc" : "desc") + ".nullslast,"
     : filters.order === "recientes" ? "" : "featured.desc,";
-  const response = await fetchPublicProperties({
+  return readCatalogPage({
     ...queryFilters(filters), order: order + "created_at.desc,id", limit: String(pageSize), offset: String(offset),
-  }, true);
-  const total = Number(response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1]);
-  if (!Number.isSafeInteger(total)) throw new Error("No se pudo contar las propiedades");
-  // PostgREST responde 416 si la página pedida queda fuera del rango de resultados.
-  const properties = response.status === 416 ? [] : await readPublicProperties(response);
-  return { properties, total };
+  });
+}
+
+async function* readPublishedBatches<T>(columns: string, filters: Record<string, string> = {}) {
+  const batchSize = 500;
+  let after: string | undefined;
+  while (true) {
+    const response = await fetchPublicProperties({
+      ...filters, select: "id," + columns, order: "id", limit: String(batchSize), ...(after ? { id: "gt." + after } : {}),
+    });
+    if (!response.ok) throw new Error("No se pudieron cargar las propiedades publicadas");
+    const rows = await response.json() as (T & { id: string })[];
+    yield rows;
+    if (rows.length < batchSize) return;
+    after = rows.at(-1)?.id;
+  }
 }
 
 /** Comodidades del catálogo completo. El filtro usa las etiquetas guardadas en cada ficha. */
@@ -208,15 +244,12 @@ export async function getAmenityOptions(includeReserved = false): Promise<string
       if (property.published && matches(property, { includeReserved })) for (const amenity of property.amenities) options.add(amenity);
     }
   } else {
-    const batchSize = 500;
-    for (let offset = 0; ; offset += batchSize) {
-      const response = await fetchPublicProperties({
-        select: "amenities", status: statusFilter(includeReserved), order: "id", limit: String(batchSize), offset: String(offset),
-      }).catch(() => null);
-      if (!response?.ok) break;
-      const rows = await response.json() as { amenities: string[] }[];
-      for (const row of rows) for (const amenity of row.amenities) options.add(amenity);
-      if (rows.length < batchSize) break;
+    try {
+      for await (const rows of readPublishedBatches<{ amenities: string[] }>("amenities", { status: statusFilter(includeReserved) })) {
+        for (const row of rows) for (const amenity of row.amenities) options.add(amenity);
+      }
+    } catch {
+      return [];
     }
   }
   return [...options].filter((value) => value.trim() && value.length <= 40).sort((a, b) => a.localeCompare(b, "es"));
@@ -225,55 +258,59 @@ export async function getAmenityOptions(includeReserved = false): Promise<string
 /** Localidades con propiedades publicadas y cuántas hay en cada una (para el buscador). */
 export async function getLocations(filters: CatalogFilters = {}): Promise<{ name: string; count: number }[]> {
   const otherFilters = { ...filters, location: undefined };
-  const names: string[] = [];
+  const names = new Map<string, number>();
+  const add = (name: string) => names.set(name, (names.get(name) ?? 0) + 1);
   if (demoMode) {
-    names.push(...demoProperties.filter((p) => p.published && matches(p, otherFilters)).map((p) => p.location));
+    for (const property of demoProperties) {
+      if (property.published && matches(property, otherFilters)) add(property.location);
+    }
   } else {
-    for (let offset = 0; ; offset += 500) {
-      const response = await fetchPublicProperties({
-        ...queryFilters(otherFilters), select: "location", order: "id", limit: "500", offset: String(offset),
-      }).catch(() => null);
-      if (!response?.ok) return [];
-      const rows = await response.json() as { location: string }[];
-      names.push(...rows.map((row) => row.location));
-      if (rows.length < 500) break;
+    try {
+      for await (const rows of readPublishedBatches<{ location: string }>("location", queryFilters(otherFilters))) {
+        for (const row of rows) add(row.location);
+      }
+    } catch {
+      return [];
     }
   }
-  const unique = new Set(names);
-  return [...unique].map((name) => {
+  const counts = [...names].map(([name, count]) => [name.toLowerCase(), count] as const);
+  return [...names.keys()].map((name) => {
     const parts = words(name);
-    return { name, count: names.filter((value) => containsWords(value, parts)).length };
+    const count = counts.reduce((total, [value, occurrences]) => total + (containsWords(value, parts) ? occurrences : 0), 0);
+    return { name, count };
   })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
 }
 
 /** La vidriera prioriza las destacadas con foto. Las demás se muestran por fecha. */
 export async function getShowcase() {
-  const pool = demoMode ? [] : await publicQuery({
+  const pool = demoMode ? [] : await publicListings({
     order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: "eq.disponible", limit: "9",
   });
   const lead = pool.find((p) => p.featured && (p.kind === "casa" || p.kind === "quinta"));
   return (lead ? [lead, ...pool.filter((p) => p.id !== lead.id)] : pool).slice(0, 3);
 }
 
-export async function getLatest(limit = 9): Promise<Property[]> {
+export async function getLatest(limit = 9): Promise<PropertyListing[]> {
   if (demoMode) return demoProperties.filter((p) => p.published && p.status === "disponible").slice(0, limit);
-  return publicQuery({ order: "created_at.desc,id", status: "eq.disponible", limit: String(limit) });
+  return publicListings({ order: "created_at.desc,id", status: "eq.disponible", limit: String(limit) });
 }
 
 export async function getPublicProperty(id: string): Promise<Property | undefined> {
   if (!z.uuid().safeParse(id).success) return undefined;
   if (demoMode) return demoProperties.find((p) => p.id === id);
-  const [property] = await publicQuery({ id: "eq." + id, limit: "1" });
+  const response = await fetchPublicProperties({ select: withPhotos, id: "eq." + id, limit: "1" });
+  if (!response.ok) throw new Error("No se pudo cargar la propiedad");
+  const [property] = propertySchema.array().parse(await response.json()).map(sortPhotos);
   return property;
 }
 
-export async function getRelatedProperties(property: Property): Promise<Property[]> {
+export async function getRelatedProperties(property: Property): Promise<PropertyListing[]> {
   const limit = 3;
   const candidates = demoMode
     ? demoProperties.filter((item) => item.published && item.status === "disponible" && item.id !== property.id)
     : [];
-  const query = (filters: Record<string, string>, count = limit) => publicQuery({
+  const query = (filters: Record<string, string>, count = limit) => publicListings({
     ...filters,
     id: "neq." + property.id,
     status: "eq.disponible",
@@ -310,13 +347,11 @@ export async function getRelatedProperties(property: Property): Promise<Property
 
 export async function getPublishedIds(): Promise<{ id: string; updated_at: string }[]> {
   if (demoMode) return demoProperties;
-  const endpoint = new URL("/rest/v1/gp_properties", env("NEXT_PUBLIC_SUPABASE_URL"));
-  endpoint.search = new URLSearchParams({ select: "id,updated_at", published: "eq.true", limit: "1000" }).toString();
-  const response = await fetch(endpoint, {
-    headers: { apikey: env("NEXT_PUBLIC_SUPABASE_ANON_KEY") },
-    next: { revalidate: 3600, tags: ["properties"] },
-  });
-  return response.ok ? ((await response.json()) as { id: string; updated_at: string }[]) : [];
+  const properties: { id: string; updated_at: string }[] = [];
+  for await (const rows of readPublishedBatches<{ updated_at: string }>("updated_at")) {
+    properties.push(...rows);
+  }
+  return properties;
 }
 
 // --- Panel (llamar solo después de requireAdmin) ------------------------------
@@ -371,11 +406,11 @@ export function photoUrl(path: string) {
     env("NEXT_PUBLIC_SUPABASE_URL")).href;
 }
 
-export function coverPath(property: Property) {
+export function coverPath(property: Pick<PropertyListing, "cover_path" | "gp_photos">) {
   return property.cover_path ?? property.gp_photos[0]?.path ?? null;
 }
 
-export function previewPhotos(property: Property) {
+export function previewPhotos(property: Pick<PropertyListing, "cover_path" | "gp_photos">) {
   const paths = new Set([coverPath(property), ...property.gp_photos.map((photo) => photo.path)]);
   return Array.from(paths).filter((path) => path !== null).map(photoUrl);
 }
@@ -394,7 +429,7 @@ export function formatArea(m2: number | null) {
 /** Datos clave en el orden en que se leen en una ficha. */
 export type PropertyFactType = "bedrooms" | "bathrooms" | "rooms" | "garage" | "covered" | "total";
 
-export function keyFacts(p: Property) {
+export function keyFacts(p: PropertyListing) {
   const facts: { type: PropertyFactType; label: string; value: string }[] = [];
   if (p.bedrooms) facts.push({ type: "bedrooms", label: p.bedrooms === 1 ? "dormitorio" : "dormitorios", value: String(p.bedrooms) });
   if (p.bathrooms) facts.push({ type: "bathrooms", label: p.bathrooms === 1 ? "baño" : "baños", value: String(p.bathrooms) });

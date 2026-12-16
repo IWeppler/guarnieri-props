@@ -24,14 +24,25 @@ const load = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: PageProps<"/propiedades/[id]">): Promise<Metadata> {
-  const property = await load((await params).id);
+  const [property, settings] = await Promise.all([load((await params).id), getSettings()]);
   const cover = coverPath(property);
+  const title = property.title;
+  const description = propertyDescription(property);
+  const canonical = "/propiedades/" + property.id;
+  const images = [cover ? photoUrl(cover) : "/logo.png"];
   return {
-    title: property.title,
-    description: (formatPrice(property.price, property.currency) + ". " + kinds[property.kind] + " en " + property.location + ". " + property.description).slice(0, 160),
-    alternates: { canonical: "/propiedades/" + property.id },
-    openGraph: { title: property.title, images: cover ? [photoUrl(cover)] : undefined },
+    title, description, alternates: { canonical },
+    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: canonical, title, description, images },
+    twitter: { card: cover ? "summary_large_image" : "summary", title, description, images },
   };
+}
+
+function propertyDescription(property: Property) {
+  const operation = { venta: "en venta", alquiler: "en alquiler", temporario: "en alquiler temporario" }[property.operation];
+  const status = { disponible: "", reservada: "Reservada", vendida: "Vendida", alquilada: "Alquilada" }[property.status];
+  const description = [status, `${kinds[property.kind]} ${operation} en ${property.location}`, property.price === null ? "" : formatPrice(property.price, property.currency), property.description]
+    .filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
+  return description.length <= 160 ? description : description.slice(0, 159).replace(/\s+\S*$/, "") + "…";
 }
 
 async function RelatedProperties({ property }: { property: Property }) {
@@ -53,6 +64,26 @@ export default async function PropertyPage({ params }: PageProps<"/propiedades/[
   const [property, settings] = await Promise.all([load(id), getSettings()]);
   const photos = property.gp_photos.map((p) => photoUrl(p.path));
   const url = siteUrl + "/propiedades/" + property.id;
+  const cover = coverPath(property);
+  const listingSchema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "RealEstateListing", "@id": url + "#ficha", url, name: property.title,
+        description: propertyDescription(property), inLanguage: "es-AR", datePosted: property.created_at, dateModified: property.updated_at,
+        ...(cover ? { image: [...new Set([photoUrl(cover), ...photos])] } : {}),
+        publisher: { "@type": "RealEstateAgent", "@id": siteUrl + "/#inmobiliaria", name: settings.name },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Inicio", item: siteUrl + "/" },
+          { "@type": "ListItem", position: 2, name: "Propiedades", item: siteUrl + "/propiedades" },
+          { "@type": "ListItem", position: 3, name: property.title, item: url },
+        ],
+      },
+    ],
+  };
   const reserved = property.status === "reservada";
   const closed = property.status === "vendida" || property.status === "alquilada";
   const message = reserved ? "Hola, ¿me avisan si vuelve a estar disponible “" + property.title + "”?"
@@ -66,6 +97,7 @@ export default async function PropertyPage({ params }: PageProps<"/propiedades/[
 
   return (
     <SiteShell settings={settings} inquiryHref={inquiryHref}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listingSchema).replace(/</g, "\\u003c") }} />
       <div className="wrap detail">
         <nav className="crumbs" aria-label="Ubicación en el sitio">
           <Suspense fallback={<Link href="/propiedades">Ver todas las propiedades</Link>}>

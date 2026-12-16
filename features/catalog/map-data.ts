@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { coverPath, formatPrice, photoUrl, type Property } from "./data";
+import { coverPath, formatPrice, photoUrl, type PropertyListing } from "./data";
 
 type Point = { lat: number; lon: number };
 type Locality = { id: string; nombre: string; centroide: Point | null };
@@ -9,7 +9,7 @@ export type MapListing = {
   id: string;
   title: string;
   location: string;
-  operation: Property["operation"];
+  operation: PropertyListing["operation"];
   reserved: boolean;
   price: string;
   thumbnail: string | null;
@@ -64,7 +64,7 @@ const lookupAddress = cache(async (address: string, localityId: string) => {
   return matches?.length === 1 && validPoint(matches[0].ubicacion) ? matches[0].ubicacion : null;
 });
 
-export async function locateListings(properties: Property[]): Promise<MapListing[]> {
+export async function locateListings(properties: PropertyListing[]): Promise<MapListing[]> {
   return Promise.all(properties.map(async (property) => {
     const parts = property.location.split(",").map((part) => part.trim()).filter((part) => part && normalize(part) !== "argentina");
     const last = parts.at(-1);

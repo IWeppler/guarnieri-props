@@ -61,6 +61,8 @@ create table public.gp_properties (
   updated_at timestamptz not null default now()
 );
 create index gp_properties_public_idx on public.gp_properties (featured desc, created_at desc, id) where published;
+create index gp_properties_recent_idx on public.gp_properties (created_at desc, id);
+create index gp_properties_public_recent_idx on public.gp_properties (created_at desc, id) where published;
 alter table public.gp_properties enable row level security;
 revoke all on public.gp_properties from anon, authenticated;
 grant select on public.gp_properties to anon;
@@ -139,6 +141,7 @@ create table public.gp_events (
 );
 create index gp_events_created_idx on public.gp_events (created_at desc);
 create index gp_events_dedupe_idx on public.gp_events (visitor, kind, path, created_at desc);
+create index gp_events_property_idx on public.gp_events (property_id) where property_id is not null;
 alter table public.gp_events enable row level security;
 revoke all on public.gp_events from anon, authenticated;
 

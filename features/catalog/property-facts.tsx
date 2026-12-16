@@ -1,5 +1,5 @@
 import { LuBath, LuBedDouble, LuCarFront, LuLandPlot, LuLayoutGrid, LuMaximize } from "react-icons/lu";
-import { keyFacts, type Property, type PropertyFactType } from "./data";
+import { keyFacts, type PropertyListing, type PropertyFactType } from "./data";
 
 const icons = {
   bedrooms: LuBedDouble,
@@ -10,7 +10,7 @@ const icons = {
   total: LuLandPlot,
 } satisfies Record<PropertyFactType, typeof LuBath>;
 
-export function PropertyFacts({ property, compact = false }: { property: Property; compact?: boolean }) {
+export function PropertyFacts({ property, compact = false }: { property: PropertyListing; compact?: boolean }) {
   const facts = keyFacts(property);
   if (!facts.length) return null;
 

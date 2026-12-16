@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { badgeLabels, formatPrice, kinds, photoUrl, previewPhotos, statuses, type Property } from "./data";
+import { badgeLabels, formatPrice, kinds, photoUrl, previewPhotos, statuses, type PropertyListing } from "./data";
 import { PropertyFacts } from "./property-facts";
 import { PropertyPreview } from "./property-preview";
 import { propertyLink } from "./property-link";
 
 /** Operación y, si ya no está disponible, su estado. */
-export function Badges({ property, inline = false }: { property: Property; inline?: boolean }) {
+export function Badges({ property, inline = false }: { property: PropertyListing; inline?: boolean }) {
   return (
     <span className={"badges" + (inline ? " inline" : "")}>
       <span className="badge-op">{badgeLabels[property.operation]}</span>
@@ -18,13 +18,13 @@ export function Badges({ property, inline = false }: { property: Property; inlin
 }
 
 export function PhotoOrPlaceholder({ property, path, sizes, priority = false }: {
-  property: Property; path: string | null; sizes: string; priority?: boolean;
+  property: PropertyListing; path: string | null; sizes: string; priority?: boolean;
 }) {
   if (!path) return <div className="photo-empty" aria-hidden="true"><span>{kinds[property.kind]}</span></div>;
   return <Image src={photoUrl(path)} alt={"Foto de " + property.title} fill sizes={sizes} preload={priority} />;
 }
 
-export function PropertyCard({ property, priority = false, returnUrl }: { property: Property; priority?: boolean; returnUrl?: string }) {
+export function PropertyCard({ property, priority = false, returnUrl }: { property: PropertyListing; priority?: boolean; returnUrl?: string }) {
   return (
     <article id={"propiedad-" + property.id} className={"card" + (property.status !== "disponible" ? " is-closed" : "")}>
       <PropertyPreview photos={previewPhotos(property)} title={property.title} className="card-photo"

@@ -47,7 +47,7 @@ Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla 
 
    | Variable | Valor |
    | --- | --- |
-   | `NEXT_PUBLIC_SITE_URL` | Dominio del sitio, por ejemplo `https://guarnieripropiedades.com.ar` |
+   | `NEXT_PUBLIC_SITE_URL` | Dominio oficial del sitio, `https://guarnieriprop.com` |
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL de Supabase |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (anon / publishable) |
    | `SUPABASE_SECRET_KEY` | Clave secreta (service_role). Solo servidor |
@@ -57,6 +57,8 @@ Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla 
 4. Entrá a `/login`, cargá la primera propiedad desde el panel y revisá los datos de contacto en **Datos del sitio**.
 
 Para habilitar la capacidad de cochera en un proyecto ya instalado, ejecutá [supabase/garage-capacity.sql](supabase/garage-capacity.sql) en el editor SQL. El panel permite cargar la cantidad al editar una propiedad.
+
+En proyectos ya instalados, aplicá [supabase/catalog-performance.sql](supabase/catalog-performance.sql) para indexar los listados por fecha y las métricas por propiedad. Ejecutá cada `CREATE INDEX CONCURRENTLY` por separado, fuera de una transacción.
 
 ## Desarrollo local
 

@@ -7,17 +7,27 @@ import { SiteShell } from "@/app/components/site-shell";
 import { CatalogFilterPanel } from "@/features/catalog/catalog-filters";
 import { CatalogOrder } from "@/features/catalog/catalog-order";
 import { CatalogMap } from "@/features/catalog/catalog-map";
-import { formatPrice, getAmenityOptions, getCatalog, getLocations, kinds, operations, pageSize, readFilters, type CatalogFilters, type Property } from "@/features/catalog/data";
+import { formatPrice, getAmenityOptions, getCatalog, getLocations, kinds, operations, pageSize, readFilters, type CatalogFilters, type PropertyListing } from "@/features/catalog/data";
 import { locateListings } from "@/features/catalog/map-data";
 import { PropertyCard } from "@/features/catalog/property-card";
 import { readPage } from "@/lib/pagination";
 import { getSettings, whatsappLink } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Propiedades en venta y alquiler",
-  description: "Buscá casas, terrenos, quintas y departamentos por zona, precio y características.",
-  alternates: { canonical: "/propiedades" },
-};
+export async function generateMetadata({ searchParams }: PageProps<"/propiedades">): Promise<Metadata> {
+  const params = await searchParams;
+  const page = readPage(typeof params.pagina === "string" ? params.pagina : undefined);
+  const filters = readFilters(params);
+  const hasFilters = activeFilters(filters).length > 0 || params.vista === "mapa" || Boolean(filters.order);
+  const canonical = pageLink({}, hasFilters ? 1 : page);
+  const settings = await getSettings();
+  const title = "Propiedades en venta y alquiler en Marcos Paz" + (page > 1 && !hasFilters ? ` · Página ${page}` : "");
+  const description = "Explorá casas, terrenos, quintas y departamentos en Marcos Paz y Zona Oeste. Compará precios y buscá por barrio, operación y dormitorios.";
+  return {
+    title, description,
+    ...(hasFilters ? { robots: { index: false, follow: true } } : { alternates: { canonical } }),
+    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: canonical, title, description, images: ["/logo.png"] },
+  };
+}
 
 function pageLink(filters: CatalogFilters, page = 1, map = false) {
   const params = new URLSearchParams();
@@ -61,7 +71,7 @@ function activeFilters(f: CatalogFilters) {
   return applied;
 }
 
-async function MapResults({ properties, returnUrl }: { properties: Property[]; returnUrl: string }) {
+async function MapResults({ properties, returnUrl }: { properties: PropertyListing[]; returnUrl: string }) {
   return <CatalogMap listings={await locateListings(properties)} returnUrl={returnUrl} />;
 }
 
