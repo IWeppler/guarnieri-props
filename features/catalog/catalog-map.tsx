@@ -17,7 +17,7 @@ function popupFor(listing: MapListing, returnUrl: string) {
   const link = document.createElement("a");
   const badge = document.createElement("span");
   const detail = document.createElement("p");
-  link.href = propertyLink(listing.id, returnUrl);
+  link.href = propertyLink(listing.slug, returnUrl);
   link.textContent = listing.title;
   badge.className = "map-operation";
   badge.dataset.operation = listing.operation;
@@ -194,7 +194,7 @@ export function CatalogMap({ listings, returnUrl }: { listings: MapListing[]; re
         <ul aria-label="Propiedades de esta página" className="catalog-map-list" role="list">
           {listings.map((listing) => (
             <li key={listing.id}>
-              <Link href={propertyLink(listing.id, returnUrl)} className="map-list-link">
+              <Link href={propertyLink(listing.slug, returnUrl)} className="map-list-link">
                 {listing.thumbnail && <span className="map-list-photo"><Image src={listing.thumbnail} alt="" fill sizes="64px" /></span>}
                 <span className="map-list-copy">
                   <strong>{listing.title}</strong>

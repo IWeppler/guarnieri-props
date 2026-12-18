@@ -12,7 +12,17 @@ const bodySchema = z.object({
 });
 
 const bots = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|lighthouse|headless|curl|wget|python|monitor/i;
-const propertyPath = /^\/propiedades\/([0-9a-f-]{36})$/i;
+const propertyPath = /^\/propiedades\/([a-z0-9-]{1,90})$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** La ficha va en /propiedades/<slug>; las visitas se guardan con el id de la propiedad. */
+async function propertyId(path: string) {
+  const key = propertyPath.exec(path)?.[1];
+  if (!key) return null;
+  if (uuid.test(key)) return key;
+  const { data } = await adminDb().from("gp_properties").select("id").eq("slug", key).maybeSingle();
+  return data?.id ?? null;
+}
 const noContent = () => new Response(null, { status: 204 });
 
 /**
@@ -63,7 +73,7 @@ export async function POST(request: Request) {
   const { error } = await adminDb().rpc("gp_track", {
     p_kind: body.kind,
     p_path: path,
-    p_property: propertyPath.exec(path)?.[1] ?? null,
+    p_property: await propertyId(path),
     p_visitor: visitor,
     p_referrer: trafficSource(body, ua, shortLinkSource(request.headers.get("cookie")), request.headers.get("host")),
     p_device: /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop",

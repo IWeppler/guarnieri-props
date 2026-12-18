@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { FormResult } from "@/lib/form-result";
 import { settingsSchema } from "@/lib/site";
 import { adminDb, demoMode, requireAdmin } from "@/lib/supabase";
-import { teamPhotoPath } from "./team-photo";
+import { sitePhotos, type SitePhotoKind } from "./site-photos";
 
 const inquirySchema = z.object({
   name: z.string().trim().min(2).max(90),
@@ -47,15 +47,17 @@ export async function setInquiryRead(id: string, read: boolean) {
   revalidatePath("/panel", "layout");
 }
 
-export async function saveTeamPhoto(_: FormResult, form: FormData): Promise<FormResult> {
+export async function saveSitePhoto(kind: SitePhotoKind, _: FormResult, form: FormData): Promise<FormResult> {
   await requireAdmin(true);
+  if (!Object.hasOwn(sitePhotos, kind)) return { error: "Foto desconocida." };
+  const { path, tag, width, height, done } = sitePhotos[kind];
   if (demoMode) return { error: "La carga de fotos requiere Supabase." };
   const file = form.get("photo");
   const remove = form.get("remove") === "on";
   const bucket = adminDb().storage.from("gp-photos");
   if (remove) {
     if (file instanceof File && file.size) return { error: "Elegí una foto nueva o marcá quitar la actual." };
-    const { error } = await bucket.remove([teamPhotoPath]);
+    const { error } = await bucket.remove([path]);
     if (error) return { error: "No pudimos quitar la foto. Probá de nuevo." };
   } else {
     if (!(file instanceof File) || !file.size || file.size > 3 * 1024 * 1024 || !["image/jpeg", "image/webp", "image/png"].includes(file.type)) {
@@ -64,17 +66,17 @@ export async function saveTeamPhoto(_: FormResult, form: FormData): Promise<Form
     try {
       const { default: sharp } = await import("sharp");
       const photo = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000 })
-        .rotate().resize(1200, 800, { fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
-      const { error } = await bucket.upload(teamPhotoPath, photo, { contentType: "image/webp", cacheControl: "60", upsert: true });
+        .rotate().resize(width, height, { fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
+      const { error } = await bucket.upload(path, photo, { contentType: "image/webp", cacheControl: "60", upsert: true });
       if (error) return { error: "No pudimos guardar la foto. Probá de nuevo." };
     } catch {
       return { error: "No pudimos leer la imagen. Probá con otra foto." };
     }
   }
-  updateTag("team-photo");
+  updateTag(tag);
   revalidatePath("/");
   revalidatePath("/panel/sitio");
-  return { success: remove ? "Foto quitada." : "Foto publicada en Tasaciones." };
+  return { success: remove ? "Foto quitada." : done };
 }
 
 export async function saveSettings(_: FormResult, form: FormData): Promise<FormResult> {

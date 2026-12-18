@@ -15,6 +15,7 @@ export const photoSchema = z.object({ id: z.uuid(), path: z.string(), position: 
 
 export const propertySchema = z.object({
   id: z.uuid(),
+  slug: z.string(),
   title: z.string(),
   description: z.string(),
   operation: z.enum(keys(operations)),
@@ -47,9 +48,18 @@ const withPhotos = "*,gp_photos(id,path,position)";
 const listingSchema = propertySchema.omit({ description: true, amenities: true, published: true, created_at: true, updated_at: true });
 export type PropertyListing = z.infer<typeof listingSchema>;
 
-const listingColumns = Object.keys(listingSchema.shape).filter((column) => column !== "gp_photos" && column !== "garage_spaces");
-const listingSelect = [...listingColumns, "garage_spaces", "gp_photos(id,path,position)"].join(",");
-const legacyListingSelect = [...listingColumns, "gp_photos(id,path,position)"].join(",");
+const listingColumns = [...Object.keys(listingSchema.shape).filter((column) => column !== "gp_photos"), "gp_photos(id,path,position)"];
+/** Columnas agregadas después de la instalación original: si la base todavía no las tiene, se piden sin ellas. */
+const newerColumns = ["garage_spaces", "slug"];
+
+/**
+ * Mientras no se ejecute supabase/property-slug.sql las propiedades no tienen slug:
+ * se usa el id, y la ficha funciona igual en /propiedades/<id>.
+ */
+function withSlug(row: unknown) {
+  return row && typeof row === "object" && !("slug" in row) && "id" in row ? { ...row, slug: row.id } : row;
+}
+const parseProperties = (rows: unknown) => propertySchema.array().parse((rows as unknown[]).map(withSlug)).map(sortPhotos);
 
 export const pageSize = 12;
 
@@ -109,19 +119,21 @@ function fetchPublicProperties(params: Record<string, string>, count = false) {
 }
 
 async function fetchPublicListings(params: Record<string, string>, count = false) {
-  const response = await fetchPublicProperties({ ...params, select: listingSelect }, count);
-  if (response.status === 400) {
+  let columns = listingColumns;
+  while (true) {
+    const response = await fetchPublicProperties({ ...params, select: columns.join(",") }, count);
+    if (response.status !== 400) return response;
     const error = await response.clone().json().catch(() => null);
-    if (error?.code === "42703" && typeof error.message === "string" && error.message.includes("garage_spaces")) {
-      return fetchPublicProperties({ ...params, select: legacyListingSelect }, count);
-    }
+    const missing = error?.code === "42703" && typeof error.message === "string"
+      ? newerColumns.find((column) => columns.includes(column) && error.message.includes(column)) : undefined;
+    if (!missing) return response;
+    columns = columns.filter((column) => column !== missing);
   }
-  return response;
 }
 
 async function readPublicListings(response: Response): Promise<PropertyListing[]> {
   if (!response.ok) throw new Error("No se pudo cargar el catálogo");
-  return listingSchema.array().parse(await response.json()).map(sortPhotos);
+  return listingSchema.array().parse((await response.json() as unknown[]).map(withSlug)).map(sortPhotos);
 }
 
 async function publicListings(params: Record<string, string>): Promise<PropertyListing[]> {
@@ -285,10 +297,13 @@ export async function getLocations(filters: CatalogFilters = {}): Promise<{ name
 /** La vidriera prioriza las destacadas con foto. Las demás se muestran por fecha. */
 export async function getShowcase() {
   const pool = demoMode ? [] : await publicListings({
-    order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: "eq.disponible", limit: "9",
+    order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: "eq.disponible", limit: "12",
   });
   const lead = pool.find((p) => p.featured && (p.kind === "casa" || p.kind === "quinta"));
-  return (lead ? [lead, ...pool.filter((p) => p.id !== lead.id)] : pool).slice(0, 3);
+  const ordered = lead ? [lead, ...pool.filter((p) => p.id !== lead.id)] : pool;
+  // Si no hay foto de portada cargada, la primera va a la portada; el resto, al carrusel de destacadas.
+  // Se completa hasta 7 con las más nuevas; si el admin marcó más destacadas, entran todas (hasta 10).
+  return ordered.slice(0, Math.min(10, Math.max(7, pool.filter((p) => p.featured).length)));
 }
 
 export async function getLatest(limit = 9): Promise<PropertyListing[]> {
@@ -296,12 +311,17 @@ export async function getLatest(limit = 9): Promise<PropertyListing[]> {
   return publicListings({ order: "created_at.desc,id", status: "eq.disponible", limit: String(limit) });
 }
 
-export async function getPublicProperty(id: string): Promise<Property | undefined> {
-  if (!z.uuid().safeParse(id).success) return undefined;
-  if (demoMode) return demoProperties.find((p) => p.id === id);
-  const response = await fetchPublicProperties({ select: withPhotos, id: "eq." + id, limit: "1" });
+/** Busca la ficha por su slug. También acepta el id, para los links viejos que llevaban /propiedades/<id>. */
+export async function getPublicProperty(slugOrId: string): Promise<Property | undefined> {
+  const byId = z.uuid().safeParse(slugOrId).success;
+  if (!byId && !/^[a-z0-9-]{1,90}$/i.test(slugOrId)) return undefined;
+  const key = byId ? "id" : "slug";
+  const value = byId ? slugOrId : slugOrId.toLowerCase();
+  if (demoMode) return demoProperties.find((p) => p[key] === value);
+  const response = await fetchPublicProperties({ select: withPhotos, [key]: "eq." + value, limit: "1" });
+  if (response.status === 400 && key === "slug") return undefined; // la base todavía no tiene slugs
   if (!response.ok) throw new Error("No se pudo cargar la propiedad");
-  const [property] = propertySchema.array().parse(await response.json()).map(sortPhotos);
+  const [property] = parseProperties(await response.json());
   return property;
 }
 
@@ -345,11 +365,15 @@ export async function getRelatedProperties(property: Property): Promise<Property
   return Array.from(related.values()).slice(0, limit);
 }
 
-export async function getPublishedIds(): Promise<{ id: string; updated_at: string }[]> {
+export async function getPublishedIds(): Promise<{ id: string; slug: string; updated_at: string }[]> {
   if (demoMode) return demoProperties;
-  const properties: { id: string; updated_at: string }[] = [];
-  for await (const rows of readPublishedBatches<{ updated_at: string }>("updated_at")) {
-    properties.push(...rows);
+  const properties: { id: string; slug: string; updated_at: string }[] = [];
+  try {
+    for await (const rows of readPublishedBatches<{ slug: string; updated_at: string }>("slug,updated_at")) properties.push(...rows);
+  } catch {
+    // Sin la columna slug todavía: las fichas se publican con el id.
+    properties.length = 0;
+    for await (const rows of readPublishedBatches<{ updated_at: string }>("updated_at")) properties.push(...rows.map((row) => ({ ...row, slug: row.id })));
   }
   return properties;
 }
@@ -388,7 +412,7 @@ export async function getAdminProperties(page: number, f: AdminFilters = {}): Pr
   const { data, error } = await query.order("created_at", { ascending: false }).order("id")
     .range(offset, offset + pageSize);
   if (error) throw new Error("No se pudieron cargar las propiedades");
-  return propertySchema.array().parse(data).map(sortPhotos);
+  return parseProperties(data);
 }
 
 export async function getAdminProperty(id: string): Promise<Property | undefined> {
@@ -396,7 +420,7 @@ export async function getAdminProperty(id: string): Promise<Property | undefined
   if (demoMode) return demoProperties.find((p) => p.id === id);
   const { data, error } = await adminDb().from("gp_properties").select(withPhotos).eq("id", id).maybeSingle();
   if (error) throw new Error("No se pudo cargar la propiedad");
-  return data ? sortPhotos(propertySchema.parse(data)) : undefined;
+  return data ? parseProperties([data])[0] : undefined;
 }
 
 // --- Formato -----------------------------------------------------------------

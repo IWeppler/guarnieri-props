@@ -1,7 +1,7 @@
 import { ActionForm } from "@/app/components/action-form";
 import { saveSettings } from "@/features/contact/actions";
-import { getTeamPhoto } from "@/features/contact/team-photo";
-import { TeamPhotoForm } from "@/features/contact/team-photo-form";
+import { SitePhotoForm } from "@/features/contact/site-photo-form";
+import { getSitePhoto } from "@/features/contact/site-photos";
 import { getSettings } from "@/lib/site";
 import { requireAdmin } from "@/lib/supabase";
 
@@ -9,7 +9,7 @@ export const metadata = { title: "Datos del sitio" };
 
 export default async function SiteSettings() {
   await requireAdmin();
-  const [s, teamPhoto] = await Promise.all([getSettings(), getTeamPhoto()]);
+  const [s, coverPhoto, teamPhoto] = await Promise.all([getSettings(), getSitePhoto("portada"), getSitePhoto("equipo")]);
   return (
     <>
       <div className="page-head"><h1>Datos del sitio</h1></div>
@@ -39,7 +39,9 @@ export default async function SiteSettings() {
           <label>Horario de atención<input name="hours" defaultValue={s.hours} maxLength={160} /></label>
         </section>
       </ActionForm>
-      <TeamPhotoForm src={teamPhoto} />
+      <SitePhotoForm kind="portada" src={coverPhoto} title="Foto de portada"
+        hint="Es la foto grande de arriba de todo en la página de inicio. Si no cargás una, se usa la de la primera propiedad destacada." />
+      <SitePhotoForm kind="equipo" src={teamPhoto} title="Foto del equipo o del local" hint="Se publica en Tasaciones." />
     </>
   );
 }

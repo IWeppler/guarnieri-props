@@ -37,6 +37,7 @@ create policy "Public reads settings" on public.gp_settings for select to anon u
 create table public.gp_properties (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 3 and 110),
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) <= 90),
   description text not null default '' check (char_length(description) <= 6000),
   operation text not null check (operation in ('venta', 'alquiler', 'temporario')),
   kind text not null check (kind in ('casa', 'departamento', 'ph', 'terreno', 'quinta', 'local', 'galpon', 'campo', 'otro')),
@@ -63,6 +64,41 @@ create table public.gp_properties (
 create index gp_properties_public_idx on public.gp_properties (featured desc, created_at desc, id) where published;
 create index gp_properties_recent_idx on public.gp_properties (created_at desc, id);
 create index gp_properties_public_recent_idx on public.gp_properties (created_at desc, id) where published;
+
+-- Slug de la ficha pública (/propiedades/<slug>). Se arma del título al crear la propiedad
+-- y no cambia si después se edita el título, para no romper los links ya compartidos.
+create extension if not exists unaccent with schema extensions;
+
+create or replace function public.gp_slugify(value text) returns text
+language sql stable set search_path = '' as $$
+  select coalesce(nullif(trim(both '-' from left(
+    regexp_replace(lower(extensions.unaccent(value)), '[^a-z0-9]+', '-', 'g'), 80)), ''), 'propiedad');
+$$;
+
+create or replace function public.gp_properties_set_slug() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  base text;
+  candidate text;
+  n integer := 1;
+begin
+  if new.slug is not null and new.slug <> '' then
+    return new;
+  end if;
+  base := public.gp_slugify(new.title);
+  candidate := base;
+  while exists (select 1 from public.gp_properties where slug = candidate and id <> new.id) loop
+    n := n + 1;
+    candidate := base || '-' || n;
+  end loop;
+  new.slug := candidate;
+  return new;
+end;
+$$;
+revoke all on function public.gp_slugify(text) from public, anon, authenticated;
+revoke all on function public.gp_properties_set_slug() from public, anon, authenticated;
+create trigger gp_properties_slug before insert or update of slug on public.gp_properties
+  for each row execute function public.gp_properties_set_slug();
 alter table public.gp_properties enable row level security;
 revoke all on public.gp_properties from anon, authenticated;
 grant select on public.gp_properties to anon;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/app/components/action-form";
-import { BrandMark } from "@/app/components/brand-mark";
+import { BrandMark, BrandName } from "@/app/components/brand-mark";
 import { signIn } from "@/lib/admin-auth";
 import { getSettings } from "@/lib/site";
 
@@ -12,7 +12,7 @@ export default async function LoginPage() {
   return (
     <main className="login">
       <div className="login-card">
-        <p className="brand brand-lockup"><BrandMark size={48} /> {settings.name}</p>
+        <p className="brand brand-lockup"><BrandMark size={48} /> <BrandName name={settings.name} /></p>
         <h1>Panel de administración</h1>
         <ActionForm action={signIn} label="Ingresar">
           <label>Correo electrónico<input type="email" name="email" autoComplete="username" required /></label>

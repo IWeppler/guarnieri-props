@@ -2,43 +2,15 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { useRef, useState } from "react";
+import { preferredType, shrinkImage } from "@/lib/shrink-image";
 import { createUploadUrls } from "./actions";
 
 type Item = { path: string; url: string };
 
 const maxSide = 1800;
 const maxPhotos = 30;
-
-let webpSupport: boolean | undefined;
-
-/** Safari viejo no sabe codificar WebP desde un canvas: en ese caso se sube JPEG y el servidor lo convierte. */
-function canEncodeWebp() {
-  if (webpSupport === undefined) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    webpSupport = canvas.toDataURL("image/webp").startsWith("data:image/webp");
-  }
-  return webpSupport;
-}
-
-/** Achica la foto en el navegador y la pasa a WebP para que suba rápido y pese poco. */
-async function shrink(file: File, type: "image/webp" | "image/jpeg"): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d")!;
-  if (type === "image/jpeg") {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.8));
-  if (!blob || blob.type !== type) throw new Error("encode");
-  return blob;
-}
+/** Cuántas fotos se procesan a la vez: más satura la memoria de un celular con fotos grandes. */
+const parallel = 3;
 
 export function PhotoManager({ propertyId, initial, publicBase }: {
   propertyId: string;
@@ -52,36 +24,48 @@ export function PhotoManager({ propertyId, initial, publicBase }: {
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
-    const list = Array.from(files).slice(0, Math.max(0, maxPhotos - items.length));
-    if (!list.length) return setError("Cada propiedad admite hasta " + maxPhotos + " fotos.");
+    const chosen = Array.from(files);
+    const list = chosen.slice(0, Math.max(0, maxPhotos - items.length));
+    if (!list.length) return setError("Cada propiedad admite hasta " + maxPhotos + " fotos. Quitá alguna para agregar otras.");
     setError(null);
     const failed: string[] = [];
+    let done = 0;
+    setBusy("Subiendo 1 de " + list.length + "…");
     try {
+      const type = preferredType();
+      const storage = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
+        .storage.from("gp-photos");
       for (let start = 0; start < list.length; start += 12) {
         const batch = list.slice(start, start + 12);
-        setBusy("Subiendo " + (start + 1) + " de " + list.length + "…");
-        const type = canEncodeWebp() ? "image/webp" : "image/jpeg";
         const signed = await createUploadUrls(propertyId, batch.length, type === "image/webp" ? "webp" : "jpg");
         if ("error" in signed) throw new Error(signed.error);
-        const storage = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-          .storage.from("gp-photos");
-        const added = await Promise.all(batch.map(async (file, i) => {
-          const { path, token } = signed.uploads[i];
-          try {
-            const blob = await shrink(file, type);
-            const { error } = await storage.uploadToSignedUrl(path, token, blob, { contentType: type });
-            if (error) throw error;
-            return { path, url: publicBase + path };
-          } catch {
-            failed.push(file.name);
-            return null;
+        const added: (Item | null)[] = batch.map(() => null);
+        let next = 0;
+        const worker = async () => {
+          while (next < batch.length) {
+            const i = next++;
+            const { path, token } = signed.uploads[i];
+            try {
+              const blob = await shrinkImage(batch[i], maxSide, type, 0.8);
+              const { error } = await storage.uploadToSignedUrl(path, token, blob, { contentType: type });
+              if (error) throw error;
+              added[i] = { path, url: publicBase + path };
+            } catch {
+              failed.push(batch[i].name);
+            }
+            done++;
+            if (done < list.length) setBusy("Subiendo " + (done + 1) + " de " + list.length + "…");
           }
-        }));
+        };
+        await Promise.all(Array.from({ length: Math.min(parallel, batch.length) }, worker));
         setItems((current) => [...current, ...added.filter((x): x is Item => x !== null)]);
       }
-      if (failed.length) setError("No se pudieron subir: " + failed.join(", ") + ". Probá con fotos JPG o PNG.");
+      const notes: string[] = [];
+      if (failed.length) notes.push("No se pudieron leer: " + failed.join(", ") + ". Probá con esas fotos en JPG o PNG.");
+      if (chosen.length > list.length) notes.push("Se agregaron " + list.length + " de las " + chosen.length + " fotos elegidas: cada propiedad admite hasta " + maxPhotos + ".");
+      if (notes.length) setError(notes.join(" "));
     } catch (e) {
-      setError(e instanceof Error && e.message.startsWith("Modo") ? e.message : "No se pudieron subir las fotos. Revisá la conexión y volvé a intentar.");
+      setError(e instanceof Error && e.message.startsWith("Modo") ? e.message : "Se cortó la subida. Las fotos que llegaron quedan en la lista; revisá la conexión y agregá las que faltan.");
     } finally {
       setBusy(null);
       if (input.current) input.current.value = "";
@@ -100,7 +84,7 @@ export function PhotoManager({ propertyId, initial, publicBase }: {
   return (
     <fieldset className="photos">
       <legend>Fotos</legend>
-      <p className="hint">La primera foto es la portada del catálogo. Podés subir varias juntas (JPG, PNG o WebP); se achican y se guardan en WebP automáticamente.</p>
+      <p className="hint">La primera foto es la portada del catálogo. Podés subir hasta 30, varias juntas y del peso que sean (JPG, PNG o WebP): se achican solas antes de subir.</p>
       {items.map((item) => <input key={item.path} type="hidden" name="photos" value={item.path} />)}
       {items.length > 0 && (
         <ol className="photo-grid">

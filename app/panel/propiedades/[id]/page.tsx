@@ -21,7 +21,7 @@ export default async function EditProperty({ params }: PageProps<"/panel/propied
       <Link href="/panel/propiedades" className="back">Propiedades</Link>
       <div className="page-head">
         <h1>{property.title}</h1>
-        {property.published && <Link href={"/propiedades/" + id} target="_blank" className="text-link">Ver en el sitio</Link>}
+        {property.published && <Link href={"/propiedades/" + property.slug} target="_blank" className="text-link">Ver en el sitio</Link>}
       </div>
       <p className="muted edit-stats">{stats?.views ?? 0} visitas y {stats?.whatsapp ?? 0} clics en WhatsApp desde que se publicó.</p>
       <PropertyForm id={id} property={property} />

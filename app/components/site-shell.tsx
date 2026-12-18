@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Tracker } from "@/features/analytics/tracker";
 import { mapsLink, whatsappLink, type Settings } from "@/lib/site";
 import { demoMode } from "@/lib/supabase";
-import { BrandMark } from "./brand-mark";
+import { BrandMark, BrandName } from "./brand-mark";
 import { InstagramIcon } from "./icons";
 import { ScrollReveals } from "./scroll-reveals";
 import { SiteHeader } from "./site-header";
@@ -20,7 +20,7 @@ export function SiteShell({ settings, children, inquiryHref }: { settings: Setti
       <footer className="site-foot">
         <div className="wrap foot-grid">
           <div className="foot-brand">
-            <p className="brand brand-lockup"><BrandMark size={88} /> {settings.name}</p>
+            <p className="brand brand-lockup"><BrandMark size={88} /> <BrandName name={settings.name} /></p>
             {settings.tagline && <p className="muted">{settings.tagline}</p>}
           </div>
           <div className="foot-col">

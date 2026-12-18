@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { LuMapPin, LuX } from "react-icons/lu";
 
 export type LocationOption = { name: string; count: number };
@@ -28,6 +28,15 @@ export function LocationCombobox({ value, onChange, options, name, label = "Ubic
   const matches = (query ? options.filter((o) => normalize(o.name).includes(query)) : options).slice(0, 8);
   const exact = matches.length === 1 && normalize(matches[0].name) === query;
   const showList = open && matches.length > 0 && !exact;
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Si la lista no entra en la pantalla (pantallas bajas), se acomoda la página para que se lea entera.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!showList || !list) return;
+    const overflow = list.getBoundingClientRect().bottom - window.innerHeight + 12;
+    if (overflow > 0) window.scrollBy({ top: overflow, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [showList]);
 
   function choose(name: string) {
     onChange(name);
@@ -86,7 +95,7 @@ export function LocationCombobox({ value, onChange, options, name, label = "Ubic
           </button>
         )}
       </div>
-      <ul id={listId} role="listbox" aria-label="Zonas con propiedades" className="combo-list" hidden={!showList}>
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Zonas con propiedades" className="combo-list" hidden={!showList}>
         {matches.map((o, i) => (
           <li key={o.name} id={listId + "-" + i} role="option" aria-selected={i === active}
             className="combo-option" data-active={i === active || undefined}

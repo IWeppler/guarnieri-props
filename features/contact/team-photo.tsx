@@ -1,24 +1,7 @@
 import Image from "next/image";
-import { photoUrl } from "@/features/catalog/data";
-import { demoMode } from "@/lib/supabase";
+import { getSitePhoto } from "./site-photos";
 
-export const teamPhotoPath = "sitio/equipo.webp";
-
-/** La foto es opcional. No dejamos un hueco si todavía no se cargó. */
-export async function getTeamPhoto() {
-  if (demoMode) return null;
-  const url = photoUrl(teamPhotoPath);
-  try {
-    const response = await fetch(url, {
-      method: "HEAD", next: { revalidate: 300, tags: ["team-photo"] }, signal: AbortSignal.timeout(3500),
-    });
-    if (!response.ok) return null;
-    const version = response.headers.get("etag") ?? response.headers.get("last-modified") ?? "";
-    return url + "?v=" + encodeURIComponent(version);
-  } catch {
-    return null;
-  }
-}
+export const getTeamPhoto = () => getSitePhoto("equipo");
 
 export async function TeamPhoto({ name }: { name: string }) {
   const src = await getTeamPhoto();

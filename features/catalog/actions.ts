@@ -66,7 +66,8 @@ function refresh(id?: string) {
   updateTag("properties");
   revalidatePath("/");
   revalidatePath("/propiedades");
-  if (id) revalidatePath("/propiedades/" + id);
+  // Las fichas usan el slug en la dirección: se revalidan todas (son pocas y se regeneran a pedido).
+  if (id) revalidatePath("/propiedades/[slug]", "page");
   revalidatePath("/panel", "layout");
 }
 

@@ -7,6 +7,7 @@ type Address = { localidad_censal: { id: string }; calle: { nombre: string }; al
 
 export type MapListing = {
   id: string;
+  slug: string;
   title: string;
   location: string;
   operation: PropertyListing["operation"];
@@ -75,6 +76,7 @@ export async function locateListings(properties: PropertyListing[]): Promise<Map
     const cover = coverPath(property);
     return {
       id: property.id,
+      slug: property.slug,
       title: property.title,
       location: property.location,
       operation: property.operation,

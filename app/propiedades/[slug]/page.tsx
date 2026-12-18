@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LuShare2 } from "react-icons/lu";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache, Suspense } from "react";
 import { PhoneIcon, WhatsAppIcon } from "@/app/components/icons";
 import { SiteShell } from "@/app/components/site-shell";
 import { Amenities } from "@/features/catalog/amenities";
-import { BackToResults } from "@/features/catalog/back-to-results";
 import { coverPath, formatPrice, getPublicProperty, getRelatedProperties, kinds, photoUrl, type Property } from "@/features/catalog/data";
 import { Gallery } from "@/features/catalog/gallery";
+import { PropertyBreadcrumb, Trail } from "@/features/catalog/property-breadcrumb";
 import { PropertyWhatsApp } from "@/features/catalog/property-whatsapp";
 import { Badges, PhotoOrPlaceholder, PropertyCard } from "@/features/catalog/property-card";
 import { PropertyFacts } from "@/features/catalog/property-facts";
@@ -17,18 +16,20 @@ import { getSettings, siteUrl, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
 
-const load = cache(async (id: string) => {
-  const property = await getPublicProperty(id);
+const load = cache(async (slug: string) => {
+  const property = await getPublicProperty(slug);
   if (!property) notFound();
+  // Los links viejos (/propiedades/<id>) llevan a la dirección actual.
+  if (property.slug !== slug) permanentRedirect("/propiedades/" + property.slug);
   return property;
 });
 
-export async function generateMetadata({ params }: PageProps<"/propiedades/[id]">): Promise<Metadata> {
-  const [property, settings] = await Promise.all([load((await params).id), getSettings()]);
+export async function generateMetadata({ params }: PageProps<"/propiedades/[slug]">): Promise<Metadata> {
+  const [property, settings] = await Promise.all([load((await params).slug), getSettings()]);
   const cover = coverPath(property);
   const title = property.title;
   const description = propertyDescription(property);
-  const canonical = "/propiedades/" + property.id;
+  const canonical = "/propiedades/" + property.slug;
   const images = [cover ? photoUrl(cover) : "/logo.png"];
   return {
     title, description, alternates: { canonical },
@@ -52,18 +53,17 @@ async function RelatedProperties({ property }: { property: Property }) {
     <section className="related-properties" aria-labelledby="related-title">
       <div className="block-head">
         <h2 id="related-title">También te puede interesar</h2>
-        <Link className="text-link" href="/propiedades">Ver todas las propiedades</Link>
       </div>
       <div className="cards">{related.map((item) => <PropertyCard key={item.id} property={item} />)}</div>
     </section>
   );
 }
 
-export default async function PropertyPage({ params }: PageProps<"/propiedades/[id]">) {
-  const { id } = await params;
-  const [property, settings] = await Promise.all([load(id), getSettings()]);
+export default async function PropertyPage({ params }: PageProps<"/propiedades/[slug]">) {
+  const { slug } = await params;
+  const [property, settings] = await Promise.all([load(slug), getSettings()]);
   const photos = property.gp_photos.map((p) => photoUrl(p.path));
-  const url = siteUrl + "/propiedades/" + property.id;
+  const url = siteUrl + "/propiedades/" + property.slug;
   const cover = coverPath(property);
   const listingSchema = {
     "@context": "https://schema.org",
@@ -93,17 +93,15 @@ export default async function PropertyPage({ params }: PageProps<"/propiedades/[
   const inquiryLabel = reserved ? "Avisame si se libera"
     : closed ? "Consultar por similares" : property.kind === "casa" ? "Consultar por esta casa" : "Consultar por WhatsApp";
   // Pasa por /wa para que la visita de quien lo recibe cuente como llegada desde WhatsApp.
-  const shareHref = "https://wa.me/?text=" + encodeURIComponent("Mirá esta propiedad de " + settings.name + ": " + property.title + " " + siteUrl + "/wa/propiedades/" + property.id);
+  const shareHref = "https://wa.me/?text=" + encodeURIComponent("Mirá esta propiedad de " + settings.name + ": " + property.title + " " + siteUrl + "/wa/propiedades/" + property.slug);
 
   return (
     <SiteShell settings={settings} inquiryHref={inquiryHref}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listingSchema).replace(/</g, "\\u003c") }} />
       <div className="wrap detail">
-        <nav className="crumbs" aria-label="Ubicación en el sitio">
-          <Suspense fallback={<Link href="/propiedades">Ver todas las propiedades</Link>}>
-            <BackToResults id={id} />
-          </Suspense>
-        </nav>
+        <Suspense fallback={<Trail title={property.title} />}>
+          <PropertyBreadcrumb id={property.id} title={property.title} />
+        </Suspense>
 
         <header className="detail-head">
           <div>
@@ -115,11 +113,6 @@ export default async function PropertyPage({ params }: PageProps<"/propiedades/[
             <p>{formatPrice(property.price, property.currency)}
               {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}
             </p>
-            <div className="detail-action">
-              <PropertyWhatsApp href={inquiryHref} siteUrl={siteUrl} className="btn btn-wa wide">
-                <WhatsAppIcon size={20} /> {inquiryLabel}
-              </PropertyWhatsApp>
-            </div>
           </div>
         </header>
 
@@ -140,6 +133,12 @@ export default async function PropertyPage({ params }: PageProps<"/propiedades/[
             <div className="side-card">
               {reserved && <p className="side-note">Esta propiedad está reservada. Podés pedir que te avisemos si se libera.</p>}
               {closed && <p className="side-note">Esta propiedad ya no está disponible. Escribinos y te mostramos opciones parecidas.</p>}
+              {/* En el celular este bloque queda fijo al pie de la pantalla. */}
+              <div className="detail-action">
+                <PropertyWhatsApp href={inquiryHref} siteUrl={siteUrl} className="btn btn-wa wide">
+                  <WhatsAppIcon size={20} /> {inquiryLabel}
+                </PropertyWhatsApp>
+              </div>
               <a className="btn btn-ghost wide" href={"tel:+" + settings.whatsapp}><PhoneIcon size={18} /> Llamar al {settings.phone}</a>
               <details className="side-form">
                 <summary>Prefiero dejar mis datos</summary>

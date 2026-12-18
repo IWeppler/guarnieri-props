@@ -31,7 +31,7 @@ export function PropertyCard({ property, priority = false, returnUrl }: { proper
         placeholder={kinds[property.kind]} preload={priority}
         sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 380px" />
       <Badges property={property} />
-      <Link href={propertyLink(property.id, returnUrl)} className="card-link">
+      <Link href={propertyLink(property.slug, returnUrl)} className="card-link">
         <div className="card-body">
           <p className="card-price">{formatPrice(property.price, property.currency)}
             {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}

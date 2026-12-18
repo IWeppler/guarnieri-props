@@ -4,10 +4,12 @@ import { Suspense } from "react";
 import { ClockIcon, InstagramIcon, MailIcon, PinIcon, WhatsAppIcon } from "@/app/components/icons";
 import { SiteShell } from "@/app/components/site-shell";
 import { getShowcase, getLatest, getLocations } from "@/features/catalog/data";
+import { HeroStage } from "@/features/catalog/hero-stage";
 import { HeroWindow } from "@/features/catalog/hero-window";
 import { PropertyCard } from "@/features/catalog/property-card";
 import { SearchForm } from "@/features/catalog/search-form";
 import { InquiryForm } from "@/features/contact/inquiry-form";
+import { getSitePhoto } from "@/features/contact/site-photos";
 import { TeamPhoto } from "@/features/contact/team-photo";
 import { getSettings, mapsLink, siteUrl, whatsappLink } from "@/lib/site";
 
@@ -24,13 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const shortcuts = [
-  { href: "/propiedades?tipo=casa&operacion=venta", label: "Casas en venta" },
-  { href: "/propiedades?tipo=terreno", label: "Terrenos y lotes" },
-  { href: "/propiedades?tipo=quinta", label: "Casas quinta" },
-  { href: "/propiedades?operacion=alquiler", label: "Alquileres" },
-];
-
 const appraisalSteps = [
   { title: "Tasamos", text: "Visitamos la propiedad y te damos un valor según lo que se vende y alquila en la zona." },
   { title: "Publicamos", text: "Sacamos las fotos y la publicamos en esta web y en nuestro Instagram." },
@@ -39,7 +34,8 @@ const appraisalSteps = [
 ];
 
 export default async function Home() {
-  const [settings, showcase, latest, locations] = await Promise.all([getSettings(), getShowcase(), getLatest(), getLocations()]);
+  const [settings, showcase, latest, locations, cover] = await Promise.all([getSettings(), getShowcase(), getLatest(), getLocations(), getSitePhoto("portada")]);
+  const featured = showcase[0];
   const shown = new Set(showcase.map((p) => p.id));
   const recent = latest.filter((p) => !shown.has(p.id)).slice(0, 6);
   const local = locations.some(({ name }) => name.split(",").some((part) => part.trim().toLowerCase() === "marcos paz"));
@@ -62,19 +58,17 @@ export default async function Home() {
     <SiteShell settings={settings}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      <section className="hero wrap">
-        <div className="hero-top">
+      <section className="hero">
+        <HeroStage cover={cover} featured={featured} search={<SearchForm locations={locations} />}>
           <h1>{local ? "Encontrá tu lugar en Marcos Paz" : "Propiedades en venta y alquiler"}</h1>
-          <div className="hero-side">
-            <p className="lede">Buscá por barrio o localidad. Si querés conocer una propiedad, coordinamos la visita con vos.</p>
-            <a className="hero-office" href={mapsLink(settings)}><PinIcon size={16} /> {settings.address}, {settings.city.split(",")[0]}</a>
-          </div>
+          <p className="lede">Buscá por barrio o localidad. Si querés conocer una propiedad, coordinamos la visita con vos.</p>
+        </HeroStage>
+        <div className="wrap">
+          <HeroWindow properties={cover ? showcase.slice(0, 9) : showcase.slice(1)} />
         </div>
-        <SearchForm locations={locations} />
-        <HeroWindow properties={showcase} />
       </section>
 
-      <section className="wrap block">
+      {(recent.length > 0 || !latest.length) && <section className="wrap block">
         {recent.length > 0 && <>
           <div className="block-head">
             <h2>Recién ingresadas</h2>
@@ -85,10 +79,7 @@ export default async function Home() {
         {!latest.length && (
           <p className="empty">Estamos cargando nuevas propiedades. Mientras tanto, <a href={whatsappLink(settings.whatsapp, "Hola, ¿qué propiedades tienen disponibles?")} target="_blank" rel="noopener">consultanos por WhatsApp</a>.</p>
         )}
-        <nav className="shortcuts" aria-label="Búsquedas frecuentes">
-          {shortcuts.map((s) => <Link key={s.href} href={s.href}>{s.label}</Link>)}
-        </nav>
-      </section>
+      </section>}
 
       <section id="tasaciones" className="appraise" aria-labelledby="tasaciones-titulo">
         <div className="wrap">

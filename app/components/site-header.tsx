@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BrandMark } from "./brand-mark";
+import { BrandMark, BrandName } from "./brand-mark";
 import { PinIcon, WhatsAppIcon } from "./icons";
 
 const links = [
@@ -54,12 +54,18 @@ export function SiteHeader({ name, phone, whatsappHref, address, propertyPage }:
       <div className="wrap head-row">
         <Link href="/" className="brand brand-lockup" onClick={() => setOpen(false)}>
           <BrandMark />
-          <span>{name}</span>
+          <BrandName name={name} />
         </Link>
         <nav className="site-nav" aria-label="Principal">
           {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
         </nav>
-        {!propertyPage && <a className="btn btn-wa head-wa" href={whatsappHref} target="_blank" rel="noopener"><WhatsAppIcon size={18} /> <span>{phone || "WhatsApp"}</span></a>}
+        {!propertyPage && (
+          <a className="btn btn-wa head-wa" href={whatsappHref} target="_blank" rel="noopener" aria-label={"Escribinos por WhatsApp" + (phone ? " al " + phone : "")}>
+            <WhatsAppIcon size={18} />
+            <span className="head-wa-phone" aria-hidden="true">{phone || "WhatsApp"}</span>
+            <span className="head-wa-short" aria-hidden="true">WhatsApp</span>
+          </a>
+        )}
         <button type="button" className="burger" aria-expanded={open} aria-controls="menu-movil"
           aria-label={open ? "Cerrar menú" : "Abrir menú"} onClick={() => setOpen((o) => !o)}>
           <span /><span />
