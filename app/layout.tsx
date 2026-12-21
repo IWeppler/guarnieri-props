@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
-import { getSettings, siteUrl } from "@/lib/site";
+import { getSettings, ogImage, siteUrl } from "@/lib/site";
 import "./tailwind.css";
 import "./styles.css";
 
@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl),
     title: { default: settings.name + " | Inmobiliaria en Marcos Paz", template: "%s | " + settings.name },
     description: settings.tagline,
-    openGraph: { siteName: settings.name, locale: "es_AR", type: "website" },
+    openGraph: { siteName: settings.name, locale: "es_AR", type: "website", images: [ogImage] },
   };
 }
 

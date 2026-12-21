@@ -1,0 +1,27 @@
+<!doctype html>
+<!--
+  Fuente de public/og.png (1200×630). Para regenerarla, desde la raíz del repo (PowerShell):
+  & "C:\Program Files\Google\Chrome\Application\chrome.exe" --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=5000 --screenshot="$PWD\public\og.png" "$PWD\scripts\og.html"
+
+  Todo queda dentro del cuadrado central de 630 px: así se ve cuando WhatsApp recorta la miniatura.
+-->
+<html lang="es-AR">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;800&display=block" rel="stylesheet">
+<style>
+  * { margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #930b53; color: #fff;
+    font-family: "Hanken Grotesk", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  svg { width: 590px; fill: #fff; }
+  h1 { margin-top: 38px; font-size: 112px; font-weight: 800; line-height: 1; letter-spacing: .005em; color: #f4c169; }
+  p { margin-top: 18px; font-size: 44px; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; }
+</style>
+<!-- El techo del logo, calcado de logo.jpg. -->
+<svg viewBox="100 247 1067 490" aria-hidden="true">
+  <path fill-rule="evenodd" d="M100 735 292 453 345 463 466 300 614 342V368L653 410V247L707 295V383L778 398 822 470 963 439 1167 736H1123L948 492 805 730H497L305 490 140 735Z
+    M480 342 642 557 752 483 604 658 496 540V438H459V492L386 472Z"/>
+  <path d="M270 613h34v34h-34zM318 613h34v34h-34zM270 661h34v34h-34zM318 661h34v34h-34zM909 613h33v34h-33zM955 613h33v34h-33zM909 661h33v34h-33zM955 661h33v34h-33z"/>
+</svg>
+<h1>GUARNIERI</h1>
+<p>Propiedades en Marcos Paz</p>
+</html>

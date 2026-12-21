@@ -12,7 +12,7 @@ import { PropertyWhatsApp } from "@/features/catalog/property-whatsapp";
 import { Badges, PhotoOrPlaceholder, PropertyCard } from "@/features/catalog/property-card";
 import { PropertyFacts } from "@/features/catalog/property-facts";
 import { InquiryForm } from "@/features/contact/inquiry-form";
-import { getSettings, siteUrl, whatsappLink } from "@/lib/site";
+import { getSettings, ogImage, siteUrl, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -30,11 +30,11 @@ export async function generateMetadata({ params }: PageProps<"/propiedades/[slug
   const title = property.title;
   const description = propertyDescription(property);
   const canonical = "/propiedades/" + property.slug;
-  const images = [cover ? photoUrl(cover) : "/logo.png"];
+  const images = [cover ? photoUrl(cover) : ogImage];
   return {
     title, description, alternates: { canonical },
     openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: canonical, title, description, images },
-    twitter: { card: cover ? "summary_large_image" : "summary", title, description, images },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }
 

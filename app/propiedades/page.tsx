@@ -11,7 +11,7 @@ import { formatPrice, getAmenityOptions, getCatalog, getLocations, kinds, operat
 import { locateListings } from "@/features/catalog/map-data";
 import { PropertyCard } from "@/features/catalog/property-card";
 import { readPage } from "@/lib/pagination";
-import { getSettings, whatsappLink } from "@/lib/site";
+import { getSettings, ogImage, whatsappLink } from "@/lib/site";
 
 export async function generateMetadata({ searchParams }: PageProps<"/propiedades">): Promise<Metadata> {
   const params = await searchParams;
@@ -25,7 +25,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/propiedades
   return {
     title, description,
     ...(hasFilters ? { robots: { index: false, follow: true } } : { alternates: { canonical } }),
-    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: canonical, title, description, images: ["/logo.png"] },
+    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: canonical, title, description, images: [ogImage] },
   };
 }
 

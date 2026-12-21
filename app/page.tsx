@@ -11,7 +11,7 @@ import { SearchForm } from "@/features/catalog/search-form";
 import { InquiryForm } from "@/features/contact/inquiry-form";
 import { getSitePhoto } from "@/features/contact/site-photos";
 import { TeamPhoto } from "@/features/contact/team-photo";
-import { getSettings, mapsLink, siteUrl, whatsappLink } from "@/lib/site";
+import { getSettings, mapsLink, ogImage, siteUrl, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -21,8 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = "Propiedades en venta y alquiler en Marcos Paz y Zona Oeste. Encontrá casas, terrenos y quintas, coordiná una visita o pedí una tasación.";
   return {
     title: { absolute: title }, description, alternates: { canonical: "/" },
-    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: "/", title, description, images: ["/logo.png"] },
-    twitter: { card: "summary", title, description, images: ["/logo.png"] },
+    openGraph: { type: "website", locale: "es_AR", siteName: settings.name, url: "/", title, description, images: [ogImage] },
+    twitter: { card: "summary_large_image", title, description, images: [ogImage] },
   };
 }
 
