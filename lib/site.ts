@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { env } from "./config";
+import { defaultSettings } from "./default-settings";
 import { demoMode, readPublicData } from "./supabase";
 
 export const settingsSchema = z.object({
@@ -17,18 +18,7 @@ export const settingsSchema = z.object({
 
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const defaultSettings: Settings = {
-  name: "Guarnieri Propiedades",
-  tagline: "Casas, terrenos y quintas en Marcos Paz y la zona oeste.",
-  about: "Somos una inmobiliaria de Marcos Paz. Te acompañamos en la compra, venta, alquiler y tasación de tu propiedad, con atención personal y conocimiento de cada barrio.",
-  whatsapp: "541130962075",
-  phone: "11 3096-2075",
-  email: "",
-  address: "Balcarce 2080",
-  city: "Marcos Paz, Buenos Aires",
-  hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h",
-  instagram: "guarnieripropiedades",
-};
+export { defaultSettings };
 
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 

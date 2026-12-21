@@ -624,6 +624,7 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
 .pane-row .pane { margin-bottom: 0; }
 .empty-pane { display: grid; gap: .75rem; justify-items: start; padding: 2rem; }
 .empty-pane h2 { font-size: 1.25rem; }
+.empty-pane h1 { font-size: 1.7rem; }
 
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .kpi { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 1.15rem 1.25rem; }
