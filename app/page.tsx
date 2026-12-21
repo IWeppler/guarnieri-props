@@ -38,7 +38,6 @@ export default async function Home() {
   const featured = showcase[0];
   const shown = new Set(showcase.map((p) => p.id));
   const recent = latest.filter((p) => !shown.has(p.id)).slice(0, 6);
-  const local = locations.some(({ name }) => name.split(",").some((part) => part.trim().toLowerCase() === "marcos paz"));
   const place = settings.address + ", " + settings.city;
   const jsonLd = {
     "@context": "https://schema.org",
@@ -60,8 +59,8 @@ export default async function Home() {
 
       <section className="hero">
         <HeroStage cover={cover} featured={featured} search={<SearchForm locations={locations} />}>
-          <h1>{local ? "Encontrá tu lugar en Marcos Paz" : "Propiedades en venta y alquiler"}</h1>
-          <p className="lede">Buscá por barrio o localidad. Si querés conocer una propiedad, coordinamos la visita con vos.</p>
+          <h1>Tu próximo paso, con confianza.</h1>
+          <p className="lede">Te acompañamos en cada decisión inmobiliaria.</p>
         </HeroStage>
         <div className="wrap">
           <HeroWindow properties={cover ? showcase.slice(0, 9) : showcase.slice(1)} />
