@@ -92,7 +92,8 @@ export async function saveSettings(_: FormResult, form: FormData): Promise<FormR
     return { error: "Revisá " + (labels[field] ?? "los datos") + "." };
   }
   if (demoMode) return { error: "Modo demostración: conectá Supabase para guardar cambios." };
-  const { error } = await adminDb().from("gp_settings").update({ ...values.data, updated_at: new Date().toISOString() }).eq("id", 1);
+  // upsert: si falta la fila, un update no modifica nada y tampoco devuelve error.
+  const { error } = await adminDb().from("gp_settings").upsert({ id: 1, ...values.data, updated_at: new Date().toISOString() });
   if (error) return { error: "No se pudieron guardar los datos del sitio." };
   updateTag("settings");
   revalidatePath("/", "layout");

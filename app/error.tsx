@@ -10,13 +10,13 @@ import { WhatsAppIcon } from "./components/icons";
  * Usa los datos de contacto fijos porque los del panel pueden ser justamente lo que falló.
  */
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
-  const { name, phone, whatsapp } = defaultSettings;
+  const { phone, whatsapp } = defaultSettings;
 
   useEffect(() => console.error(error), [error]);
 
   return (
     <main className="site wrap empty-pane">
-      <p className="brand brand-lockup"><BrandMark size={48} /> <BrandName name={name} /></p>
+      <p className="brand brand-lockup"><BrandMark size={48} /> <BrandName name="Guarnieri" /></p>
       <h1>No pudimos cargar la página</h1>
       <p className="muted">Probá de nuevo en un momento. Si necesitás una respuesta ahora, escribinos.</p>
       <a className="btn btn-wa" href={"https://wa.me/" + whatsapp} target="_blank" rel="noopener"><WhatsAppIcon size={18} /> WhatsApp {phone}</a>

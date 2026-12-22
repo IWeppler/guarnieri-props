@@ -23,7 +23,7 @@ export { defaultSettings };
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 /** Imagen que se ve al compartir el sitio. Su fuente es scripts/og.html. */
-export const ogImage = { url: "/og.png", width: 1200, height: 630, alt: "Guarnieri, propiedades en Marcos Paz" };
+export const ogImage = { url: "/og.png", width: 1200, height: 630, alt: "Guarnieri, inmobiliaria en Marcos Paz" };
 
 /** Configuración pública. Se cachea 5 minutos y el panel la invalida al guardar. */
 export async function getSettings(): Promise<Settings> {

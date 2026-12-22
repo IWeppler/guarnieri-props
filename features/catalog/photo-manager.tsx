@@ -82,7 +82,7 @@ export function PhotoManager({ propertyId, initial, publicBase }: {
   }
 
   return (
-    <fieldset className="photos">
+    <fieldset className="photos" aria-busy={Boolean(busy)}>
       <legend>Fotos</legend>
       <p className="hint">La primera foto es la portada del catálogo. Podés subir hasta 30, varias juntas y del peso que sean (JPG, PNG o WebP): se achican solas antes de subir.</p>
       {items.map((item) => <input key={item.path} type="hidden" name="photos" value={item.path} />)}

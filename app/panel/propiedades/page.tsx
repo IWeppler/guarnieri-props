@@ -30,7 +30,8 @@ export default async function AdminProperties({ searchParams }: PageProps<"/pane
         <h1>Propiedades</h1>
         <Link className="btn" href="/panel/propiedades/nueva">Cargar propiedad</Link>
       </div>
-      {typeof params.guardada === "string" && <p role="status" className="feedback">Propiedad guardada. <Link href={"/propiedades/" + params.guardada} target="_blank">Ver en el sitio</Link></p>}
+      {params.guardada === "borrador" && <p role="status" className="feedback">Borrador guardado. Todavía no se ve en el sitio.</p>}
+      {typeof params.guardada === "string" && params.guardada !== "borrador" && <p role="status" className="feedback">Propiedad guardada. <Link href={"/propiedades/" + params.guardada} target="_blank">Ver en el sitio</Link></p>}
       {params.eliminada === "1" && <p role="status" className="feedback">Propiedad eliminada.</p>}
 
       <AdminFilters />

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { setInquiryRead } from "@/features/contact/actions";
 import { readPage } from "@/lib/pagination";
-import { whatsappLink } from "@/lib/site";
+import { phoneToWhatsapp } from "@/lib/phone";
+import { getSettings, whatsappLink } from "@/lib/site";
 import { adminDb, demoMode, requireAdmin } from "@/lib/supabase";
 
 export const metadata = { title: "Consultas" };
@@ -27,16 +28,10 @@ async function load(page: number): Promise<Inquiry[]> {
   return data as unknown as Inquiry[];
 }
 
-function phoneToWhatsapp(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("54")) return digits;
-  return "549" + digits.replace(/^0/, "").replace(/^(\d{2,4})15/, "$1");
-}
-
 export default async function Inquiries({ searchParams }: PageProps<"/panel/consultas">) {
   await requireAdmin();
   const page = readPage(typeof (await searchParams).pagina === "string" ? String((await searchParams).pagina) : undefined);
-  const rows = await load(page);
+  const [rows, settings] = await Promise.all([load(page), getSettings()]);
   const list = rows.slice(0, size);
 
   return (
@@ -55,7 +50,7 @@ export default async function Inquiries({ searchParams }: PageProps<"/panel/cons
               </p>
               <p className="inbox-msg">{q.message}</p>
               <div className="inbox-actions">
-                {q.phone && <a className="btn btn-wa" href={whatsappLink(phoneToWhatsapp(q.phone), "Hola " + q.name.split(" ")[0] + ", te escribo de Guarnieri Propiedades por tu consulta.")} target="_blank" rel="noopener">Responder por WhatsApp</a>}
+                {q.phone && <a className="btn btn-wa" href={whatsappLink(phoneToWhatsapp(q.phone), "Hola " + q.name.split(" ")[0] + ", te escribo de " + settings.name + " por tu consulta.")} target="_blank" rel="noopener">Responder por WhatsApp</a>}
                 {q.phone && <a className="btn btn-ghost" href={"tel:" + q.phone.replace(/[^\d+]/g, "")}>{q.phone}</a>}
                 {q.email && <a className="btn btn-ghost" href={"mailto:" + q.email}>{q.email}</a>}
                 <form action={setInquiryRead.bind(null, q.id, !q.read_at)}>

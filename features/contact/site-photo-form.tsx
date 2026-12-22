@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useActionState, type ReactNode } from "react";
 import type { FormResult } from "@/lib/form-result";
+import { useKeptForm } from "@/lib/use-kept-form";
 import { shrinkImage } from "@/lib/shrink-image";
 import { saveSitePhoto } from "./actions";
 import { sitePhotos, type SitePhotoKind } from "./site-photo-kinds";
@@ -28,9 +29,10 @@ export function SitePhotoForm({ kind, src, title, hint }: { kind: SitePhotoKind;
       return { error: "No se pudo guardar la foto. Revisá la conexión y probá de nuevo." };
     }
   }, {});
+  const form = useKeptForm(state, submit);
 
   return (
-    <form action={submit} className="form property-form">
+    <form {...form} className="form property-form">
       <section className="form-block">
         <h2>{title}</h2>
         <p className="muted">{hint} Elegí una foto horizontal (JPG, PNG o WebP); si es pesada, se achica sola antes de subir.</p>

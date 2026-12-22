@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { z } from "zod";
 import type { FormResult } from "@/lib/form-result";
+import { parsePrice } from "@/lib/price";
 import { adminDb, demoMode, requireAdmin } from "@/lib/supabase";
 import { kinds, operations, statuses } from "./data";
 
@@ -23,7 +24,7 @@ const fieldsSchema = z.object({
   status: z.enum(keys(statuses)),
   location: z.string().trim().min(2, "Indicá la localidad o el barrio.").max(120),
   address: z.string().trim().max(160),
-  price: z.preprocess((v) => (v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."))),
+  price: z.preprocess((v) => (v === "" || v == null ? null : parsePrice(v)),
     z.number().positive("El precio tiene que ser mayor a cero.").max(999_999_999_999).nullable()),
   currency: z.enum(["USD", "ARS"]),
   rooms: optionalInt,
@@ -156,7 +157,8 @@ export async function saveProperty(propertyId: string, isNew: boolean, _: FormRe
   }
 
   refresh(id);
-  redirect("/panel/propiedades?guardada=" + id);
+  // Un borrador no tiene ficha pública: no se ofrece el enlace.
+  redirect("/panel/propiedades?guardada=" + (row.published ? id : "borrador"));
 }
 
 export async function setPublished(propertyId: string, published: boolean) {
