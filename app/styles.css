@@ -724,20 +724,44 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
 .photos { border: 0; padding: 0; margin: 0; display: grid; gap: .9rem; min-width: 0; }
 .photos legend { font-size: 1.05rem; font-weight: 600; padding: 0; margin-bottom: .2rem; }
 .hint { font-size: .88rem; color: var(--muted); }
-.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
-.photo-grid li { position: relative; border-radius: 10px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
-.photo-grid li.is-cover { box-shadow: 0 0 0 2px var(--ink); }
-.photo-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.cover-tag { position: absolute; top: .45rem; left: .45rem; background: rgba(255, 255, 255, .94); color: var(--ink); font-size: .72rem; font-weight: 600; padding: .1rem .5rem; border-radius: 99px; }
-.photo-actions { display: flex; flex-wrap: wrap; gap: .25rem; padding: .45rem; }
-.mini { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: .15rem .5rem; font: inherit; font-size: .76rem; font-weight: 500; min-height: 28px; cursor: pointer; }
-.mini:hover { border-color: var(--ink); }
-.mini.danger { color: #b3261e; margin-left: auto; }
-.upload { position: relative; display: grid; place-items: center; min-height: 96px; border: 1.5px dashed #d9cdd3; border-radius: 12px; cursor: pointer; text-align: center; padding: 1rem; transition: border-color .15s, background-color .15s; }
-.upload:hover { border-color: var(--ink); background: var(--soft); }
-.upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
-.upload span { font-weight: 600; color: var(--ink); font-size: .95rem; }
-.upload:focus-within { outline: 2px solid var(--bordo); outline-offset: 2px; }
+.photos[data-over] { outline: 2px dashed var(--bordo); outline-offset: 8px; border-radius: 8px; }
+.photo-drop, .photo-add label { position: relative; display: grid; justify-items: center; align-content: center; gap: .35rem; text-align: center; cursor: pointer; border: 1.5px dashed #d9cdd3; border-radius: 12px; transition: border-color .15s, background-color .15s; }
+.photo-drop { min-height: 260px; padding: 1.5rem; }
+.photo-drop svg, .photo-add svg { color: var(--bordo); }
+.photo-drop strong { font-size: 1.15rem; margin-top: .35rem; }
+.photo-drop small { color: var(--muted); }
+.photo-drop:hover, .photo-add label:hover, .photos[data-over] :is(.photo-drop, .photo-add label) { border-color: var(--bordo); background: color-mix(in srgb, var(--bordo) 5%, var(--paper)); }
+.photo-drop input, .photo-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+.photo-drop:focus-within, .photo-add label:focus-within { outline: 2px solid var(--bordo); outline-offset: 2px; }
+.on-touch { display: none; }
+@media (pointer: coarse) { .on-mouse { display: none; } .on-touch { display: inline; } }
+.photo-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.photo-status .hint { font-weight: 400; }
+/* La portada ocupa cuatro lugares: se ve cuál es la foto principal sin leer nada. */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6rem; }
+.photo-grid li { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--soft); }
+.photo-grid li.is-cover { grid-column: span 2; grid-row: span 2; }
+.photo-grid li[data-dragging] { opacity: .35; outline: 2px dashed var(--bordo); outline-offset: -2px; }
+.photo-handle { position: absolute; inset: 0; display: grid; place-items: center; cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.photo-handle:focus-visible { outline: 3px solid var(--bordo); outline-offset: -3px; border-radius: 10px; }
+.photo-handle img, .photo-lifted img { position: absolute; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.photo-name { padding: .5rem; font-size: .76rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+.photo-lifted { position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden; background: var(--soft); box-shadow: 0 18px 36px -14px rgba(31, 20, 25, .6); cursor: grabbing; }
+.cover-tag { position: absolute; bottom: .5rem; left: .5rem; background: var(--bordo); color: #fff; font-size: .78rem; font-weight: 600; padding: .15rem .65rem; border-radius: 99px; pointer-events: none; }
+.photo-btn { position: absolute; top: .35rem; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .94); color: var(--ink); box-shadow: 0 2px 8px rgba(31, 20, 25, .25); cursor: pointer; }
+.photo-btn.cover { left: .35rem; }
+.photo-btn.remove { right: .35rem; }
+.photo-btn.cover:hover { background: var(--oro); }
+.photo-btn.remove:hover { background: #b3261e; color: #fff; }
+.photo-grid li[data-status="uploading"] img { opacity: .55; }
+.photo-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, transparent, var(--bordo), transparent) 0 / 50% 100% no-repeat var(--line); animation: photo-progress 1.1s linear infinite; }
+@keyframes photo-progress { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-progress { animation: none; background: var(--bordo); } }
+.photo-failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .4rem; background: rgba(255, 244, 243, .93); color: #b3261e; font-size: .84rem; font-weight: 600; }
+.photo-failed button { display: inline-flex; align-items: center; gap: .3rem; min-height: 32px; padding: 0 .7rem; border: 1px solid currentColor; border-radius: 7px; background: var(--paper); color: inherit; font: inherit; cursor: pointer; }
+.photo-add label { height: 100%; font-size: .88rem; font-weight: 600; }
+.photo-undo { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem .85rem; border-radius: 9px; background: var(--ink); color: #fff; font-size: .9rem; }
+.photo-undo button { min-height: 32px; border: 0; background: none; color: var(--oro); font: inherit; font-weight: 600; cursor: pointer; }
 .danger-zone { max-width: 860px; margin-top: 2.5rem; }
 .danger-zone summary { cursor: pointer; font-weight: 600; color: #b3261e; }
 .danger-zone p { margin-block: .75rem; color: var(--muted); }

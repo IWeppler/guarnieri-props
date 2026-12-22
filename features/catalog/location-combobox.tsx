@@ -11,7 +11,7 @@ const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLow
  * Campo de ubicación con sugerencias (patrón combobox de ARIA).
  * Sugiere las localidades con propiedades publicadas, pero también acepta texto libre.
  */
-export function LocationCombobox({ value, onChange, options, name, label = "Ubicación" }: {
+export function LocationCombobox({ value, onChange, options, name, label = "Zona o dirección" }: {
   value: string;
   onChange: (value: string) => void;
   options: LocationOption[];
@@ -80,7 +80,7 @@ export function LocationCombobox({ value, onChange, options, name, label = "Ubic
           aria-activedescendant={showList && active >= 0 ? listId + "-" + active : undefined}
           autoComplete="off"
           value={value}
-          placeholder="Todas las zonas"
+          placeholder="Barrio o calle"
           maxLength={80}
           onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)}

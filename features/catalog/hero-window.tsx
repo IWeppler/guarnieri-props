@@ -24,7 +24,7 @@ export function HeroWindow({ properties }: { properties: PropertyListing[] }) {
               <div className="window-caption">
                 <p className="window-price">{formatPrice(p.price, p.currency)} <span>{p.price === null && p.operation === "alquiler" ? "en alquiler" : opWords[p.operation]}</span></p>
                 <p className="window-title">{p.title}</p>
-                <p className="window-meta">{p.location}</p>
+                <p className="window-meta">{[p.address, p.location].filter(Boolean).join(", ")}</p>
                 <PropertyFacts property={p} compact />
               </div>
             </Link>

@@ -37,7 +37,7 @@ export function PropertyCard({ property, priority = false, returnUrl }: { proper
             {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}
           </p>
           <h3>{property.title}</h3>
-          <p className="card-place">{kinds[property.kind]} en {property.location}</p>
+          <p className="card-place">{kinds[property.kind]} en {[property.address, property.location].filter(Boolean).join(", ")}</p>
           <PropertyFacts property={property} compact />
         </div>
       </Link>

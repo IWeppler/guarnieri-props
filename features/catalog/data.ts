@@ -167,7 +167,7 @@ function matches(p: Property, f: CatalogFilters) {
     && (!f.maxPrice || (p.price !== null && p.price <= f.maxPrice))
     && (!f.bedrooms || (p.bedrooms ?? 0) >= f.bedrooms)
     && (!q || [p.title, p.location, p.address].some((value) => containsWords(value.toLowerCase(), words(q))))
-    && (!f.location || containsWords(p.location.toLowerCase(), words(f.location)))
+    && (!f.location || [p.location, p.address].some((value) => containsWords(value.toLowerCase(), words(f.location!))))
     && (!f.amenities || f.amenities.every((amenity) => p.amenities.includes(amenity)));
 }
 
@@ -183,15 +183,15 @@ function queryFilters(filters: CatalogFilters) {
     const values = filters.amenities.toSorted().map((value) => JSON.stringify(value)).join(",");
     params.amenities = "cs.{" + values + "}";
   }
-  if (filters.q) {
-    const term = words(filters.q).join("*");
-    if (term) params.or = `(title.ilike.*${term}*,location.ilike.*${term}*,address.ilike.*${term}*)`;
-  }
-  if (filters.location) {
-    // Comas, espacios y otros signos funcionan como comodín: "Fisherton, Rosario" -> *Fisherton*Rosario*
-    const term = words(filters.location).join("*");
-    if (term) params.location = "ilike.*" + term + "*";
-  }
+  // Comas, espacios y otros signos funcionan como comodín: "Fisherton, Rosario" -> *Fisherton*Rosario*
+  const anyOf = (value: string | undefined, columns: string[]) => {
+    const term = words(value ?? "").join("*");
+    return term ? "or(" + columns.map((column) => `${column}.ilike.*${term}*`).join(",") + ")" : null;
+  };
+  // La palabra clave y la ubicación (zona o dirección) tienen que cumplirse las dos.
+  const groups = [anyOf(filters.q, ["title", "location", "address"]), anyOf(filters.location, ["location", "address"])]
+    .filter(Boolean);
+  if (groups.length) params.and = "(" + groups.join(",") + ")";
   return params;
 }
 
