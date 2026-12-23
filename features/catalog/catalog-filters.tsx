@@ -85,7 +85,7 @@ export function CatalogFilterPanel({ filters, locations, amenities, mapView }: {
           </label>
           <div className="catalog-filter-groups">
             <FilterGroup label="Ubicación" value={location}>
-              <LocationCombobox name="ubicacion" label="Ciudad o barrio" value={location} onChange={setLocation} options={locations} />
+              <LocationCombobox name="ubicacion" label="Zona o dirección" value={location} onChange={setLocation} options={locations} />
             </FilterGroup>
             <FilterGroup label="Operación" value={selectionSummary(selectedOperations, operations)}>
               <div className="catalog-filter-choices" role="group" aria-label="Operación">

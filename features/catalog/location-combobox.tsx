@@ -3,13 +3,34 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { LuMapPin, LuX } from "react-icons/lu";
 
-export type LocationOption = { name: string; count: number };
+export type LocationOption = { name: string; count: number; addresses?: string[] };
+type Suggestion = { key: string; value: string; detail: string };
+
+/** Las direcciones se sugieren recién con esta cantidad de letras. */
+const minAddressQuery = 3;
+const maxSuggestions = 8;
+const maxLength = 80;
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 /**
+ * Localidades que contienen lo escrito y, desde la tercera letra, direcciones con una palabra que empieza así
+ * ("bal" encuentra "Balcarce 2080" y "Av. Balbín 300").
+ */
+function getSuggestions(options: LocationOption[], query: string): Suggestion[] {
+  const places = (query ? options.filter((o) => normalize(o.name).includes(query)) : options)
+    .map((o) => ({ key: o.name, value: o.name, detail: o.count + (o.count === 1 ? " propiedad" : " propiedades") }));
+  if (query.length < minAddressQuery) return places.slice(0, maxSuggestions);
+  const addresses = options.flatMap((o) => (o.addresses ?? [])
+    .filter((address) => (" " + normalize(address)).includes(" " + query))
+    .map((address) => ({ key: o.name + "|" + address, value: address, detail: o.name })))
+    .sort((a, b) => a.value.localeCompare(b.value, "es", { numeric: true }));
+  return [...places, ...addresses].slice(0, maxSuggestions);
+}
+
+/**
  * Campo de ubicación con sugerencias (patrón combobox de ARIA).
- * Sugiere las localidades con propiedades publicadas, pero también acepta texto libre.
+ * Sugiere localidades y direcciones con propiedades publicadas, pero también acepta texto libre.
  */
 export function LocationCombobox({ value, onChange, options, name, label = "Zona o dirección" }: {
   value: string;
@@ -25,8 +46,8 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
   const inputRef = useRef<HTMLInputElement>(null);
 
   const query = normalize(value);
-  const matches = (query ? options.filter((o) => normalize(o.name).includes(query)) : options).slice(0, 8);
-  const exact = matches.length === 1 && normalize(matches[0].name) === query;
+  const matches = getSuggestions(options, query);
+  const exact = matches.length === 1 && normalize(matches[0].value) === query;
   const showList = open && matches.length > 0 && !exact;
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -38,8 +59,8 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
     if (overflow > 0) window.scrollBy({ top: overflow, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [showList]);
 
-  function choose(name: string) {
-    onChange(name);
+  function choose(suggestion: Suggestion) {
+    onChange(suggestion.value.slice(0, maxLength));
     setOpen(false);
     setActive(-1);
   }
@@ -56,7 +77,7 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
     } else if (event.key === "Enter" && showList && active >= 0) {
       // Elegir la sugerencia sin enviar el formulario todavía.
       event.preventDefault();
-      choose(matches[active].name);
+      choose(matches[active]);
     } else if (event.key === "Escape" && showList) {
       event.preventDefault();
       setOpen(false);
@@ -81,7 +102,7 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
           autoComplete="off"
           value={value}
           placeholder="Barrio o calle"
-          maxLength={80}
+          maxLength={maxLength}
           onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
@@ -95,15 +116,15 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
           </button>
         )}
       </div>
-      <ul ref={listRef} id={listId} role="listbox" aria-label="Zonas con propiedades" className="combo-list" hidden={!showList}>
+      <ul ref={listRef} id={listId} role="listbox" aria-label="Zonas y direcciones con propiedades" className="combo-list" hidden={!showList}>
         {matches.map((o, i) => (
-          <li key={o.name} id={listId + "-" + i} role="option" aria-selected={i === active}
+          <li key={o.key} id={listId + "-" + i} role="option" aria-selected={i === active}
             className="combo-option" data-active={i === active || undefined}
             // mousedown en vez de click: se ejecuta antes del blur del input.
-            onMouseDown={(e) => { e.preventDefault(); choose(o.name); }}
+            onMouseDown={(e) => { e.preventDefault(); choose(o); }}
             onMouseEnter={() => setActive(i)}>
-            <span>{o.name}</span>
-            <span className="combo-count">{o.count} {o.count === 1 ? "propiedad" : "propiedades"}</span>
+            <span>{o.value}</span>
+            <span className="combo-count">{o.detail}</span>
           </li>
         ))}
       </ul>

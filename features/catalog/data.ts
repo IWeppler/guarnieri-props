@@ -267,19 +267,25 @@ export async function getAmenityOptions(includeReserved = false): Promise<string
   return [...options].filter((value) => value.trim() && value.length <= 40).sort((a, b) => a.localeCompare(b, "es"));
 }
 
-/** Localidades con propiedades publicadas y cuántas hay en cada una (para el buscador). */
-export async function getLocations(filters: CatalogFilters = {}): Promise<{ name: string; count: number }[]> {
+/** Localidades con propiedades publicadas, cuántas hay en cada una y sus direcciones (para el buscador). */
+export async function getLocations(filters: CatalogFilters = {}): Promise<{ name: string; count: number; addresses: string[] }[]> {
   const otherFilters = { ...filters, location: undefined };
   const names = new Map<string, number>();
-  const add = (name: string) => names.set(name, (names.get(name) ?? 0) + 1);
+  const addresses = new Map<string, Set<string>>();
+  const add = ({ location, address }: Pick<Property, "location" | "address">) => {
+    names.set(location, (names.get(location) ?? 0) + 1);
+    const known = addresses.get(location) ?? new Set<string>();
+    if (address.trim()) known.add(address.trim());
+    addresses.set(location, known);
+  };
   if (demoMode) {
     for (const property of demoProperties) {
-      if (property.published && matches(property, otherFilters)) add(property.location);
+      if (property.published && matches(property, otherFilters)) add(property);
     }
   } else {
     try {
-      for await (const rows of readPublishedBatches<{ location: string }>("location", queryFilters(otherFilters))) {
-        for (const row of rows) add(row.location);
+      for await (const rows of readPublishedBatches<{ location: string; address: string }>("location,address", queryFilters(otherFilters))) {
+        for (const row of rows) add(row);
       }
     } catch {
       return [];
@@ -289,7 +295,7 @@ export async function getLocations(filters: CatalogFilters = {}): Promise<{ name
   return [...names.keys()].map((name) => {
     const parts = words(name);
     const count = counts.reduce((total, [value, occurrences]) => total + (containsWords(value, parts) ? occurrences : 0), 0);
-    return { name, count };
+    return { name, count, addresses: [...(addresses.get(name) ?? [])] };
   })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
 }
