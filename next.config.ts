@@ -1,7 +1,5 @@
 import type { NextConfig } from "next";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const bucket = url ? new URL(url) : null;
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -12,16 +10,12 @@ const config: NextConfig = {
   // Permite abrir el entorno de desarrollo en 127.0.0.1 además de localhost.
   allowedDevOrigins: ["127.0.0.1"],
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // Las fotos salen de Supabase ya achicadas (lib/photo-sizes.ts): Vercel no transforma ninguna.
   images: {
-    // Sin "search": las fotos del sitio llevan ?v= para que se vea la última que se subió.
-    remotePatterns: bucket
-      ? [{
-          protocol: bucket.protocol === "http:" ? "http" : "https",
-          hostname: bucket.hostname,
-          port: bucket.port,
-          pathname: "/storage/v1/object/public/gp-photos/**",
-        }]
-      : [],
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
+    imageSizes: [256],
+    deviceSizes: [640, 1200, 1800],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

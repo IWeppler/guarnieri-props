@@ -4,13 +4,14 @@ import { SelectField } from "@/components/select-field";
 import { env } from "@/lib/config";
 import { demoMode } from "@/lib/supabase";
 import { saveProperty } from "./actions";
+import { sizedPhoto } from "@/lib/photo-sizes";
 import { kinds, operations, photoUrl, statuses, type Property } from "./data";
 import { PhotoManager } from "./photo-manager";
 
 
 export function PropertyForm({ id, property }: { id: string; property?: Property }) {
   const publicBase = demoMode ? "" : new URL("/storage/v1/object/public/gp-photos/", env("NEXT_PUBLIC_SUPABASE_URL")).href;
-  const photos = property?.gp_photos.map((p) => ({ path: p.path, url: photoUrl(p.path) })) ?? [];
+  const photos = property?.gp_photos.map((p) => ({ path: p.path, url: sizedPhoto(photoUrl(p.path), 640) })) ?? [];
   return (
     <ActionForm action={saveProperty.bind(null, id, !property)} label={property ? "Guardar cambios" : "Crear propiedad"} className="form property-form">
       {property && <input type="hidden" name="version" value={property.updated_at} />}

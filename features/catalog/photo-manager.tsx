@@ -84,7 +84,7 @@ export function PhotoManager({ propertyId, initial, publicBase }: {
       patch(job.key, { url });
       const storage = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
         .storage.from("gp-photos");
-      const { error } = await storage.uploadToSignedUrl(job.path, job.token, blob, { contentType: type });
+      const { error } = await storage.uploadToSignedUrl(job.path, job.token, blob, { contentType: type, cacheControl: "31536000" });
       if (error) throw error;
       patch(job.key, { status: "done", path: job.path, url: url || publicBase + job.path, file: undefined });
     } catch {

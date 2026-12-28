@@ -4,12 +4,12 @@ export function BrandMark({ size = 40, src }: { size?: number; src?: string }) {
   return (
     <Image
       className="brand-mark"
-      src={src || "/logo.png"}
+      src={src || "/logo.webp"}
       alt=""
       width={size}
       height={size}
-      // Un logo propio puede estar en otro dominio, que el optimizador no acepta.
-      unoptimized={Boolean(src)}
+      // Ya es chico (y un logo propio puede estar en otro dominio): se sirve tal cual.
+      unoptimized
     />
   );
 }

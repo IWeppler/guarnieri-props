@@ -3,6 +3,8 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import type { FormResult } from "@/lib/form-result";
+import { withSizes } from "@/lib/photo-sizes";
+import { savePhotoSizes } from "@/lib/save-photo-sizes";
 import { settingsSchema } from "@/lib/site";
 import { adminDb, demoMode, requireAdmin } from "@/lib/supabase";
 import { sitePhotos, type SitePhotoKind } from "./site-photos";
@@ -57,7 +59,7 @@ export async function saveSitePhoto(kind: SitePhotoKind, _: FormResult, form: Fo
   const bucket = adminDb().storage.from("gp-photos");
   if (remove) {
     if (file instanceof File && file.size) return { error: "Elegí una foto nueva o marcá quitar la actual." };
-    const { error } = await bucket.remove([path]);
+    const { error } = await bucket.remove(withSizes(path));
     if (error) return { error: "No pudimos quitar la foto. Probá de nuevo." };
   } else {
     if (!(file instanceof File) || !file.size || file.size > 3 * 1024 * 1024 || !["image/jpeg", "image/webp", "image/png"].includes(file.type)) {
@@ -67,6 +69,8 @@ export async function saveSitePhoto(kind: SitePhotoKind, _: FormResult, form: Fo
       const { default: sharp } = await import("sharp");
       const photo = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 40_000_000 })
         .rotate().resize(width, height, { fit: "inside", withoutEnlargement: true }).webp({ quality: 84 }).toBuffer();
+      // Primero las copias: la dirección pública cambia recién cuando se reemplaza la original.
+      await savePhotoSizes(bucket, path, photo, "3600");
       const { error } = await bucket.upload(path, photo, { contentType: "image/webp", cacheControl: "60", upsert: true });
       if (error) return { error: "No pudimos guardar la foto. Probá de nuevo." };
     } catch {

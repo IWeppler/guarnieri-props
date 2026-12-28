@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { z } from "zod";
 import type { FormResult } from "@/lib/form-result";
+import { withSizes } from "@/lib/photo-sizes";
 import { parsePrice } from "@/lib/price";
+import { savePhotoSizes } from "@/lib/save-photo-sizes";
 import { adminDb, demoMode, requireAdmin } from "@/lib/supabase";
 import { kinds, operations, statuses } from "./data";
 
@@ -45,17 +47,25 @@ const fieldLabels: Record<string, string> = {
   total_m2: "la superficie total", garage_spaces: "la capacidad de cochera", amenities: "las comodidades (hasta 30, de 40 letras cada una)",
 };
 
-/** Convierte a WebP las fotos que el navegador no pudo codificar (llegan como JPEG). */
-async function ensureWebp(db: ReturnType<typeof adminDb>, path: string) {
-  if (path.endsWith(".webp")) return path;
+/**
+ * Deja lista una foto recién subida: genera sus tamaños chicos y, si el navegador
+ * no pudo codificarla en WebP (llega como JPEG), también la convierte.
+ */
+async function preparePhoto(db: ReturnType<typeof adminDb>, path: string) {
   const bucket = db.storage.from("gp-photos");
   const { data, error } = await bucket.download(path);
   if (error) throw error;
-  const webp = await sharp(Buffer.from(await data.arrayBuffer()), { limitInputPixels: 40_000_000 })
+  const photo = Buffer.from(await data.arrayBuffer());
+  if (path.endsWith(".webp")) {
+    await savePhotoSizes(bucket, path, photo);
+    return path;
+  }
+  const webp = await sharp(photo, { limitInputPixels: 40_000_000 })
     .rotate().resize(1800, 1800, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
   const target = path.replace(/\.jpg$/, ".webp");
-  const upload = await bucket.upload(target, webp, { contentType: "image/webp", upsert: true });
+  const upload = await bucket.upload(target, webp, { contentType: "image/webp", cacheControl: "31536000", upsert: true });
   if (upload.error) throw upload.error;
+  await savePhotoSizes(bucket, target, webp);
   await db.from("gp_photos").update({ path: target }).eq("path", path);
   await bucket.remove([path]);
   return target;
@@ -114,11 +124,19 @@ export async function saveProperty(propertyId: string, isNew: boolean, _: FormRe
   }
 
   const db = adminDb();
-  let photos: string[];
+  const saved = await db.from("gp_photos").select("path").eq("property_id", id);
+  if (saved.error) return { error: "No se pudieron revisar las fotos. Probá de nuevo." };
+  // Las que ya estaban guardadas tienen todos sus tamaños.
+  const ready = new Set(saved.data.map((p) => p.path as string).filter((path) => path.endsWith(".webp")));
+  const photos = [...submitted];
   try {
-    photos = await Promise.all(submitted.map((path) => ensureWebp(db, path)));
+    const pending = submitted.flatMap((path, i) => (ready.has(path) ? [] : [i]));
+    // De a pocas, para no llenar la memoria del servidor.
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let i = pending.shift(); i !== undefined; i = pending.shift()) photos[i] = await preparePhoto(db, submitted[i]);
+    }));
   } catch {
-    return { error: "No se pudo convertir una de las fotos a WebP. Quitala y volvé a subirla." };
+    return { error: "No se pudo preparar una de las fotos. Probá guardar de nuevo; si sigue igual, quitala y volvé a subirla." };
   }
   const now = new Date().toISOString();
   const { garage_spaces, ...fields } = parsed.data;
@@ -153,7 +171,7 @@ export async function saveProperty(propertyId: string, isNew: boolean, _: FormRe
   }
   if (removed.length) {
     await db.from("gp_photos").delete().eq("property_id", id).in("path", removed);
-    await db.storage.from("gp-photos").remove(removed);
+    await db.storage.from("gp-photos").remove(removed.flatMap(withSizes));
   }
 
   refresh(id);
@@ -176,7 +194,7 @@ async function removeProperty(id: string) {
   const photos = await db.from("gp_photos").select("path").eq("property_id", id);
   const { error } = await db.from("gp_properties").delete().eq("id", id);
   if (error) return false;
-  if (photos.data?.length) await db.storage.from("gp-photos").remove(photos.data.map((p) => p.path));
+  if (photos.data?.length) await db.storage.from("gp-photos").remove(photos.data.flatMap((p) => withSizes(p.path)));
   refresh(id);
   return true;
 }
