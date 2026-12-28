@@ -30,6 +30,12 @@ El plan gratuito de Supabase pausa el proyecto después de 7 días sin actividad
 
 Para comprobarlo: en Vercel, **Settings > Cron Jobs > Run**, o mirá `select * from gp_heartbeat;` en Supabase.
 
+### Fotos
+
+Cada foto se guarda en Supabase en 4 tamaños y el sitio las pide directo ahí, sin usar el optimizador de Vercel. Si alguna quedó sin sus copias, `node scripts/generar-tamanos.ts --aplicar` las completa.
+
+Los lunes (9 UTC) un cron llama a `/api/limpiar-fotos`, que borra las fotos subidas hace más de 2 días que no quedaron guardadas en ninguna propiedad. Con `?simular=1` solo muestra cuáles borraría.
+
 ### Cómo se miden las visitas
 
 Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla `gp_events`. No se guardan IP ni cookies: el visitante se identifica con un hash diario de IP + navegador, así que no se puede seguir a nadie de un día a otro. Se descartan robots, recargas de la misma página dentro de 30 minutos y las visitas del equipo con sesión iniciada.

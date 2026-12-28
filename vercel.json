@@ -2,5 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "crons": [{ "path": "/api/keep-alive", "schedule": "0 9 * * *" }]
+  "crons": [
+    { "path": "/api/keep-alive", "schedule": "0 9 * * *" },
+    { "path": "/api/limpiar-fotos", "schedule": "0 9 * * 1" }
+  ]
 }
