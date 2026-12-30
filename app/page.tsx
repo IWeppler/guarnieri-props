@@ -73,7 +73,7 @@ export default async function Home() {
             <h2>Recién ingresadas</h2>
             <Link href="/propiedades" className="text-link">Ver todas las propiedades</Link>
           </div>
-          <div className="cards">{recent.map((p) => <PropertyCard key={p.id} property={p} />)}</div>
+          <div className="cards recent-cards">{recent.map((p) => <PropertyCard key={p.id} property={p} compact />)}</div>
         </>}
         {!latest.length && (
           <p className="empty">Estamos cargando nuevas propiedades. Mientras tanto, <a href={whatsappLink(settings.whatsapp, "Hola, ¿qué propiedades tienen disponibles?")} target="_blank" rel="noopener">consultanos por WhatsApp</a>.</p>

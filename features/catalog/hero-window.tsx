@@ -21,11 +21,13 @@ export function HeroWindow({ properties }: { properties: PropertyListing[] }) {
               placeholder={kinds[p.kind]} reveal swipe={false}
               sizes="(max-width: 820px) 86vw, 400px" />
             <Link href={"/propiedades/" + p.slug} className="window-link">
-              <div className="window-caption">
-                <p className="window-price">{formatPrice(p.price, p.currency)} <span>{p.price === null && p.operation === "alquiler" ? "en alquiler" : opWords[p.operation]}</span></p>
-                <p className="window-title">{p.title}</p>
+              <div className="window-caption compact-card">
+                <div className="card-summary">
+                  <p className="window-price">{formatPrice(p.price, p.currency)} <span>{p.price === null && p.operation === "alquiler" ? "en alquiler" : opWords[p.operation]}</span></p>
+                  <PropertyFacts property={p} compact catalog />
+                </div>
+                <h3 className="window-title" title={p.title}>{p.title}</h3>
                 <p className="window-meta">{[p.address, p.location].filter(Boolean).join(", ")}</p>
-                <PropertyFacts property={p} compact />
               </div>
             </Link>
           </li>

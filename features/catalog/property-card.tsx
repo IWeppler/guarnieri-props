@@ -38,7 +38,7 @@ export function PropertyCard({ property, priority = false, returnUrl, compact = 
         sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 380px" />
       <Badges property={property} />
       <Link href={propertyLink(property.slug, returnUrl)} className="card-link">
-        <div className="card-body">
+        <div className={compact ? "card-body compact-card" : "card-body"}>
           {compact ? <>
             <div className="card-summary">
               {price}
