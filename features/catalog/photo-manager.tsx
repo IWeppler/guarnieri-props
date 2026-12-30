@@ -5,7 +5,6 @@ import {
   type DragOverEvent,
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
-import { createClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { LuImagePlus, LuRotateCw, LuStar, LuX } from "react-icons/lu";
 import { preferredType, shrinkImage } from "@/lib/shrink-image";
@@ -78,7 +77,10 @@ export function PhotoManager({ propertyId, initial, publicBase }: {
     if (!current.current.some((item) => item.key === job.key)) return;
     try {
       const type = job.path.endsWith(".webp") ? "image/webp" : "image/jpeg";
-      const blob = await shrinkImage(job.file, maxSide, type, 0.8);
+      const [blob, { createClient }] = await Promise.all([
+        shrinkImage(job.file, maxSide, type, 0.8),
+        import("@supabase/supabase-js"),
+      ]);
       const url = URL.createObjectURL(blob);
       previews.current.push(url);
       patch(job.key, { url });

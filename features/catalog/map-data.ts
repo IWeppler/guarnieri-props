@@ -30,11 +30,15 @@ function validPoint(point: Point | null | undefined): point is Point {
     && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180);
 }
 
-async function geoRef<T>(resource: string, query: Record<string, string>): Promise<T | null> {
+async function geoRef<T>(resource: string, query: Record<string, string>, body?: object): Promise<T | null> {
   const url = new URL(resource, "https://apis.datos.gob.ar/georef/api/v2.0/");
   url.search = new URLSearchParams(query).toString();
   try {
-    const response = await fetch(url, { next: { revalidate: 604800 }, signal: AbortSignal.timeout(3500) });
+    const response = await fetch(url, {
+      ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      next: { revalidate: 604800 },
+      signal: AbortSignal.timeout(3500),
+    });
     return response.ok ? await response.json() as T : null;
   } catch {
     return null;
@@ -52,27 +56,62 @@ const lookupLocality = cache(async (name: string, province?: string) => {
 
 const streetName = (value: string) => normalize(value).replace(/^(?:calle|av(?:enida)?\.?|bv\.?|boulevard)\s+/, "");
 
-const lookupAddress = cache(async (address: string, localityId: string) => {
+function addressQuery(address: string, localityId: string) {
   const streetAddress = address.split(",")[0].trim();
   const parsed = streetAddress.match(/^(.+?)\s+(\d+)(?:\s+bis)?$/iu);
   if (!parsed) return null;
   const [, street, number] = parsed;
-  const result = await geoRef<{ direcciones: Address[] }>("direcciones", {
-    direccion: streetAddress, localidad_censal: localityId, max: "5",
-  });
-  const matches = result?.direcciones.filter((row) => row.localidad_censal?.id === localityId
-    && row.altura?.valor === Number(number) && row.calle?.nombre && streetName(row.calle.nombre) === streetName(street));
+  return { params: { direccion: streetAddress, localidad_censal: localityId, max: "5" }, street, number: Number(number) };
+}
+
+type AddressQuery = NonNullable<ReturnType<typeof addressQuery>>;
+type AddressResult = { direcciones: Address[] };
+
+function resolveAddress(result: AddressResult | null, { params, street, number }: AddressQuery) {
+  const matches = result?.direcciones?.filter((row) => row.localidad_censal?.id === params.localidad_censal
+    && row.altura?.valor === number && row.calle?.nombre && streetName(row.calle.nombre) === streetName(street));
   return matches?.length === 1 && validPoint(matches[0].ubicacion) ? matches[0].ubicacion : null;
-});
+}
+
+async function lookupAddresses(queries: AddressQuery[]) {
+  if (!queries.length) return [];
+  if (queries.length > 1) {
+    const batch = await geoRef<{ resultados: AddressResult[] }>("direcciones", {}, {
+      direcciones: queries.map(({ params }) => ({ ...params, max: Number(params.max) })),
+    });
+    if (Array.isArray(batch?.resultados) && batch.resultados.length === queries.length
+      && batch.resultados.every((result) => Array.isArray(result?.direcciones))) {
+      return queries.map((query, index) => resolveAddress(batch.resultados[index], query));
+    }
+  }
+  return Promise.all(queries.map(async (query) =>
+    resolveAddress(await geoRef<AddressResult>("direcciones", query.params), query)));
+}
 
 export async function locateListings(properties: PropertyListing[]): Promise<MapListing[]> {
-  return Promise.all(properties.map(async (property) => {
+  const localities = await Promise.all(properties.map(async (property) => {
     const parts = property.location.split(",").map((part) => part.trim()).filter((part) => part && normalize(part) !== "argentina");
     const last = parts.at(-1);
     const province = parts.length > 1 && last && provinces.has(normalize(last)) ? parts.pop() : undefined;
     const name = parts.at(-1);
-    const locality = name ? await lookupLocality(name, province) : null;
-    const address = locality && property.address ? await lookupAddress(property.address, locality.id) : null;
+    return name ? lookupLocality(name, province) : null;
+  }));
+  const queries = new Map<string, AddressQuery>();
+  const keys = properties.map((property, index) => {
+    const locality = localities[index];
+    const query = locality ? addressQuery(property.address, locality.id) : null;
+    if (!query) return null;
+    const key = JSON.stringify(query.params);
+    queries.set(key, query);
+    return key;
+  });
+  const ordered = [...queries.keys()].sort();
+  const points = await lookupAddresses(ordered.map((key) => queries.get(key)!));
+  const addresses = new Map(ordered.map((key, index) => [key, points[index]]));
+  return properties.map((property, index) => {
+    const locality = localities[index];
+    const key = keys[index];
+    const address = key ? addresses.get(key) : null;
     const cover = coverPath(property);
     return {
       id: property.id,
@@ -86,5 +125,5 @@ export async function locateListings(properties: PropertyListing[]): Promise<Map
       point: address ?? (validPoint(locality?.centroide) ? locality.centroide : null),
       approximate: !address,
     };
-  }));
+  });
 }

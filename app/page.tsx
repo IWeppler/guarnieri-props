@@ -85,7 +85,8 @@ export default async function Home() {
           <div className="appraise-head">
             <div>
               <h2 id="tasaciones-titulo" data-scroll-reveal="text">¿Querés vender o alquilar tu propiedad?</h2>
-              <p>Te acompañamos desde la tasación hasta la firma. También podés acercarte a nuestra oficina en {place}.</p>
+              <p>De la tasación a la firma. Visitanos en {place}.</p>
+              <Link className="text-link" href="/tasaciones">Cómo tasamos tu propiedad</Link>
             </div>
             <div className="appraise-cta">
               <a className="btn" href={whatsappLink(settings.whatsapp, "Hola, quiero tasar mi propiedad.")} target="_blank" rel="noopener"><WhatsAppIcon size={18} /> Pedir una tasación</a>

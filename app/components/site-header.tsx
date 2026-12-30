@@ -8,7 +8,7 @@ import { PinIcon, WhatsAppIcon } from "./icons";
 
 const links = [
   { href: "/propiedades", label: "Propiedades" },
-  { href: "/#tasaciones", label: "Tasaciones" },
+  { href: "/tasaciones", label: "Tasaciones" },
   { href: "/#contacto", label: "Contacto" },
 ];
 

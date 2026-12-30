@@ -136,6 +136,7 @@ create table public.gp_inquiries (
   created_at timestamptz not null default now()
 );
 create index gp_inquiries_created_idx on public.gp_inquiries (created_at desc, id);
+create index gp_inquiries_unread_idx on public.gp_inquiries (id) where read_at is null;
 alter table public.gp_inquiries enable row level security;
 revoke all on public.gp_inquiries from anon, authenticated;
 

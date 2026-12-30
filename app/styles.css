@@ -84,11 +84,16 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 /* La portada: una foto enmarcada, con aire alrededor y esquinas redondeadas, como un cuadro.
    Título y buscador horizontal abajo; la altura está pensada para que la lista de zonas
    se despliegue entera dentro de la pantalla. */
+:root { --home-width: min(100% - 1.5rem, 1440px); --section-title: clamp(1.7rem, 3vw, 2.3rem); }
+@media (min-width: 821px) {
+  .hero > .wrap, .hero + .wrap.block, .appraise > .wrap, #contacto.wrap,
+  main:has(> .hero) + .site-foot > .wrap { width: var(--home-width); }
+}
 .stage {
   --night: 42, 15, 29;
   position: relative; z-index: 2; isolation: isolate; display: flex;
-  width: min(100% - 1.5rem, 1440px); margin: .25rem auto 0;
-  min-height: clamp(540px, 76svh, 780px); border-radius: 20px;
+  width: var(--home-width); margin: .25rem auto 0;
+  min-height: clamp(580px, 81svh, 840px); border-radius: 20px;
   background: var(--bordo-deep); color: #fff;
 }
 .stage-photo { position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; }
@@ -106,8 +111,8 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 }
 .stage-copy { grid-area: copy; align-self: end; }
 .stage-search { position: relative; z-index: 2; grid-area: search; color: var(--ink); }
-.stage h1 { font-size: clamp(2.6rem, 6vw, 5.5rem); font-weight: 600; line-height: .95; letter-spacing: -.05em; max-width: 16ch; text-wrap: balance; }
-.stage .lede { margin-top: clamp(.7rem, 1.3vw, 1rem); font-size: clamp(1rem, 1.2vw, 1.12rem); line-height: 1.45; color: rgba(255, 255, 255, .88); max-width: 50ch; }
+.stage h1 { font-size: clamp(2.8rem, 6.5vw, 6rem); font-weight: 600; line-height: 1; letter-spacing: -.05em; max-width: 16ch; text-wrap: balance; }
+.stage .lede { margin-top: clamp(.7rem, 1.3vw, 1rem); font-size: clamp(1.125rem, 1.55vw, 1.375rem); line-height: 1.45; color: rgba(255, 255, 255, .96); max-width: 50ch; }
 .lede { font-size: 1.06rem; line-height: 1.45; color: var(--muted); max-width: 40ch; }
 
 /* Ficha de la propiedad de la foto, como el cartelito de una vidriera. */
@@ -155,7 +160,7 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 .slider-nav button:hover:not(:disabled) { border-color: var(--ink); }
 .slider-nav button:disabled { color: var(--line); cursor: default; }
 .slider-nav button:focus-visible { outline: 2px solid var(--bordo); outline-offset: 2px; }
-.window-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
+.window-head h2 { font-size: var(--section-title); font-weight: 600; letter-spacing: -.02em; }
 /* Carrusel: tres por vista en la compu; el resto, con las flechas o deslizando. */
 .window-row {
   --gap: clamp(1rem, 2vw, 1.5rem);
@@ -249,7 +254,7 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 /* Secciones ------------------------------------------------------------------ */
 .block { padding-block: clamp(3.5rem, 8vw, 6rem); }
 .block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
-.block-head h2, .contact h2, .appraise h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); }
+.block-head h2, .contact h2, .appraise h2 { font-size: var(--section-title); }
 .empty { padding: 2rem 0; display: grid; gap: .5rem; color: var(--muted); }
 .empty a { color: var(--bordo); font-weight: 600; }
 
@@ -322,6 +327,11 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 .property-form + .property-form { margin-top: 2rem; }
 .appraise-head p { margin-top: .75rem; max-width: 44ch; color: var(--muted); font-size: 1.05rem; }
 .appraise-cta { display: grid; justify-items: end; gap: .55rem; }
+@media (min-width: 821px) {
+  .appraise-head { gap: 1rem 2rem; }
+  .appraise h2 { max-width: none; font-size: clamp(2rem, 3.25vw, 2.65rem); white-space: nowrap; }
+  .appraise-head p { max-width: 76ch; }
+}
 .appraise-phone { font-size: .9rem; color: var(--muted); }
 .appraise-phone:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
 /* Los pasos son una secuencia real (tasar, publicar, mostrar, firmar): de ahí la numeración. */
@@ -372,7 +382,7 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 .catalog-title { display: flex; flex: 1 1 20rem; min-width: 0; align-items: baseline; gap: .35rem 1rem; }
 .catalog-total { flex: none; }
 .catalog-total { color: var(--bordo); font-weight: 500; font-variant-numeric: tabular-nums; }
-.catalog-layout { display: grid; grid-template-columns: minmax(196px, 224px) minmax(0, 1fr); align-items: start; gap: clamp(1.5rem, 3vw, 2.75rem); margin-top: 1.75rem; }
+.catalog-layout { display: grid; grid-template-columns: minmax(196px, 224px) minmax(0, 1fr); align-items: start; gap: clamp(1rem, 1.6vw, 1.5rem); margin-top: 1.75rem; }
 .catalog-filter { border: 1px solid var(--line); border-radius: 14px; background: #fcfafb; }
 .catalog-filter-body { padding: 1rem; }
 .catalog-filter-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: .9rem; }
@@ -421,7 +431,14 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 .catalog-active-filters a { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border: 1px solid var(--line); background: #fcf7fa; border-radius: 999px; color: var(--bordo); font-size: .88rem; overflow-wrap: anywhere; }
 .catalog-active-filters svg { flex: none; }
 .catalog-active-filters a:hover { background: #fcfafb; }
-.catalog .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem .875rem; }
+.catalog .card-body { padding-top: .8rem; line-height: 1.4; }
+.catalog .card-body h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.catalog .card-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem .65rem; }
+.catalog .card-price { flex: none; font-size: 1.1rem; }
+.catalog .card-price small { font-size: .75rem; }
+.catalog .card-summary .facts { justify-content: flex-end; gap: .25rem .5rem; margin: 0 0 0 auto; font-size: .8rem; }
+.catalog .card-summary .facts svg { width: 15px; height: 15px; }
 .catalog-empty { border-top: 1px solid var(--line); }
 .catalog-map-view { --catalog-map-size: clamp(360px, 65vh, 650px); min-width: 0; }
 .catalog-map-frame { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; }
@@ -782,12 +799,19 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
 
 /* Responsive ----------------------------------------------------------------- */
 @media (min-width: 821px) and (max-height: 860px) {
-  .stage { min-height: clamp(500px, 72svh, 640px); }
+  .stage { min-height: clamp(525px, 76svh, 672px); }
   .stage-inner { padding: clamp(1.25rem, 2.6vw, 2.25rem); }
-  .stage h1 { font-size: clamp(2.4rem, 4.4vw, 3.9rem); }
-  .window { margin-top: 1.65rem; }
+  .stage h1 { font-size: clamp(2.6rem, 4.9vw, 4.4rem); }
+  .hero > .wrap > .window { margin-top: 1.9rem; }
   .window-head { margin-bottom: .75rem; }
   .window-caption { margin-top: .55rem; }
+}
+
+@media (min-width: 821px) and (height > 860px) {
+  .hero > .wrap > .window { margin-top: clamp(2rem, 3.5vw, 3.125rem); }
+}
+@media (min-width: 821px) {
+  .hero .window-head { margin-bottom: 1.65rem; }
 }
 
 @media (max-width: 1000px) {
@@ -803,9 +827,9 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
 @media (max-width: 820px) {
   .stage { width: calc(100% - 1rem); margin-top: .25rem; min-height: 0; border-radius: 18px; }
   .stage-inner { grid-template-rows: auto; gap: 1rem; padding: 1rem 1rem 1.1rem; }
-  .stage-copy { padding-top: clamp(9rem, 44vw, 12rem); }
+  .stage-copy { padding-top: clamp(10rem, 46vw, 13rem); }
   .stage-copy:has(~ .stage-tag) { padding-top: 6.5rem; }
-  .stage h1 { font-size: clamp(2.2rem, 10vw, 3.2rem); max-width: 12ch; }
+  .stage h1 { font-size: clamp(2.35rem, 10.5vw, 3.5rem); max-width: 12ch; }
   .stage .lede { margin-top: .6rem; }
   .stage-tag { width: auto; justify-self: start; max-width: 100%; padding: .6rem .8rem .65rem; }
   .stage-tag-price { font-size: 1.1rem; }

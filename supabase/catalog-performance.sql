@@ -8,3 +8,6 @@ create index concurrently if not exists gp_properties_public_recent_idx
 
 create index concurrently if not exists gp_events_property_idx
   on public.gp_events (property_id) where property_id is not null;
+
+create index concurrently if not exists gp_inquiries_unread_idx
+  on public.gp_inquiries (id) where read_at is null;

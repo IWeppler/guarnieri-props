@@ -48,11 +48,15 @@ export async function GET(request: Request) {
   try {
     const db = adminDb();
     const files: { path: string; created: string }[] = [];
-    for (const folder of await listAll(db, "")) {
-      // Lo que tiene id es un archivo suelto en la raíz, no una carpeta de propiedad.
-      if (folder.id) continue;
-      for (const file of await listAll(db, folder.name)) {
-        if (file.created_at) files.push({ path: folder.name + "/" + file.name, created: file.created_at });
+    // Hasta cuatro carpetas en paralelo. Los archivos sueltos en la raíz tienen id.
+    const folders = (await listAll(db, "")).filter((folder) => !folder.id);
+    for (let i = 0; i < folders.length; i += 4) {
+      const batch = folders.slice(i, i + 4);
+      const pages = await Promise.all(batch.map((folder) => listAll(db, folder.name)));
+      for (const [index, pageFiles] of pages.entries()) {
+        for (const file of pageFiles) {
+          if (file.created_at) files.push({ path: batch[index].name + "/" + file.name, created: file.created_at });
+        }
       }
     }
     // Se lee después de listar: una foto que se guarde mientras tanto ya figura en uso.

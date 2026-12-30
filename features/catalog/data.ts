@@ -45,10 +45,21 @@ export type Property = z.infer<typeof propertySchema>;
 export type Photo = z.infer<typeof photoSchema>;
 
 const withPhotos = "*,gp_photos(id,path,position)";
-const listingSchema = propertySchema.omit({ description: true, amenities: true, published: true, created_at: true, updated_at: true });
+const previewSchema = propertySchema.extend({
+  gp_photos: z.array(photoSchema.pick({ path: true, position: true })).default([]),
+});
+const listingSchema = previewSchema.omit({ description: true, amenities: true, published: true, created_at: true, updated_at: true });
+const adminRowSchema = previewSchema.pick({
+  id: true, title: true, kind: true, location: true, operation: true, price: true, currency: true,
+  published: true, status: true, featured: true, cover_path: true, gp_photos: true,
+});
 export type PropertyListing = z.infer<typeof listingSchema>;
 
-const listingColumns = [...Object.keys(listingSchema.shape).filter((column) => column !== "gp_photos"), "gp_photos(id,path,position)"];
+function previewColumns(shape: object) {
+  return [...Object.keys(shape).filter((column) => column !== "gp_photos"), "gp_photos(path,position)"];
+}
+const listingColumns = previewColumns(listingSchema.shape);
+const adminColumns = previewColumns(adminRowSchema.shape).join(",");
 /** Columnas agregadas después de la instalación original: si la base todavía no las tiene, se piden sin ellas. */
 const newerColumns = ["garage_spaces", "slug"];
 
@@ -108,7 +119,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
   };
 }
 
-function sortPhotos<T extends { gp_photos: Photo[] }>(property: T): T {
+function sortPhotos<T extends { gp_photos: Pick<Photo, "path" | "position">[] }>(property: T): T {
   return { ...property, gp_photos: property.gp_photos.toSorted((a, b) => a.position - b.position) };
 }
 
@@ -371,15 +382,15 @@ export async function getRelatedProperties(property: Property): Promise<Property
   return Array.from(related.values()).slice(0, limit);
 }
 
-export async function getPublishedIds(): Promise<{ id: string; slug: string; updated_at: string }[]> {
+export async function getPublishedIds(): Promise<Pick<Property, "id" | "slug" | "updated_at" | "cover_path">[]> {
   if (demoMode) return demoProperties;
-  const properties: { id: string; slug: string; updated_at: string }[] = [];
+  const properties: Pick<Property, "id" | "slug" | "updated_at" | "cover_path">[] = [];
   try {
-    for await (const rows of readPublishedBatches<{ slug: string; updated_at: string }>("slug,updated_at")) properties.push(...rows);
+    for await (const rows of readPublishedBatches<Pick<Property, "slug" | "updated_at" | "cover_path">>("slug,updated_at,cover_path")) properties.push(...rows);
   } catch {
     // Sin la columna slug todavía: las fichas se publican con el id.
     properties.length = 0;
-    for await (const rows of readPublishedBatches<{ updated_at: string }>("updated_at")) properties.push(...rows.map((row) => ({ ...row, slug: row.id })));
+    for await (const rows of readPublishedBatches<Pick<Property, "updated_at" | "cover_path">>("updated_at,cover_path")) properties.push(...rows.map((row) => ({ ...row, slug: row.id })));
   }
   return properties;
 }
@@ -402,10 +413,10 @@ export function readAdminFilters(params: Record<string, string | string[] | unde
   };
 }
 
-export async function getAdminProperties(page: number, f: AdminFilters = {}): Promise<Property[]> {
+export async function getAdminProperties(page: number, f: AdminFilters = {}): Promise<z.infer<typeof adminRowSchema>[]> {
   const offset = (page - 1) * pageSize;
   if (demoMode) return demoProperties.slice(offset, offset + pageSize + 1);
-  let query = adminDb().from("gp_properties").select(withPhotos);
+  let query = adminDb().from("gp_properties").select(adminColumns);
   if (f.ver) query = query.eq("published", f.ver === "publicadas");
   if (f.operation) query = query.eq("operation", f.operation);
   if (f.kind) query = query.eq("kind", f.kind);
@@ -418,7 +429,7 @@ export async function getAdminProperties(page: number, f: AdminFilters = {}): Pr
   const { data, error } = await query.order("created_at", { ascending: false }).order("id")
     .range(offset, offset + pageSize);
   if (error) throw new Error("No se pudieron cargar las propiedades");
-  return parseProperties(data);
+  return adminRowSchema.array().parse(data).map(sortPhotos);
 }
 
 export async function getAdminProperty(id: string): Promise<Property | undefined> {

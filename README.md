@@ -53,7 +53,7 @@ Cada página vista y cada clic en un botón de WhatsApp se registra en la tabla 
 
    | Variable | Valor |
    | --- | --- |
-   | `NEXT_PUBLIC_SITE_URL` | Dominio oficial del sitio, `https://guarnieriprop.com` |
+   | `NEXT_PUBLIC_SITE_URL` | Dominio oficial del sitio, `https://www.guarnieriprop.com` |
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL de Supabase |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública (anon / publishable) |
    | `SUPABASE_SECRET_KEY` | Clave secreta (service_role). Solo servidor |

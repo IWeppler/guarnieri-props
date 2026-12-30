@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LuMapPin, LuX } from "react-icons/lu";
 
 export type LocationOption = { name: string; count: number; addresses?: string[] };
@@ -10,6 +10,7 @@ type Suggestion = { key: string; value: string; detail: string };
 const minAddressQuery = 3;
 const maxSuggestions = 8;
 const maxLength = 80;
+const addressOrder = new Intl.Collator("es", { numeric: true });
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -20,11 +21,11 @@ const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLow
 function getSuggestions(options: LocationOption[], query: string): Suggestion[] {
   const places = (query ? options.filter((o) => normalize(o.name).includes(query)) : options)
     .map((o) => ({ key: o.name, value: o.name, detail: o.count + (o.count === 1 ? " propiedad" : " propiedades") }));
-  if (query.length < minAddressQuery) return places.slice(0, maxSuggestions);
+  if (query.length < minAddressQuery || places.length >= maxSuggestions) return places.slice(0, maxSuggestions);
   const addresses = options.flatMap((o) => (o.addresses ?? [])
     .filter((address) => (" " + normalize(address)).includes(" " + query))
     .map((address) => ({ key: o.name + "|" + address, value: address, detail: o.name })))
-    .sort((a, b) => a.value.localeCompare(b.value, "es", { numeric: true }));
+    .sort((a, b) => addressOrder.compare(a.value, b.value));
   return [...places, ...addresses].slice(0, maxSuggestions);
 }
 
@@ -32,7 +33,7 @@ function getSuggestions(options: LocationOption[], query: string): Suggestion[] 
  * Campo de ubicación con sugerencias (patrón combobox de ARIA).
  * Sugiere localidades y direcciones con propiedades publicadas, pero también acepta texto libre.
  */
-export function LocationCombobox({ value, onChange, options, name, label = "Zona o dirección" }: {
+export const LocationCombobox = memo(function LocationCombobox({ value, onChange, options, name, label = "Zona o dirección" }: {
   value: string;
   onChange: (value: string) => void;
   options: LocationOption[];
@@ -46,7 +47,7 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
   const inputRef = useRef<HTMLInputElement>(null);
 
   const query = normalize(value);
-  const matches = getSuggestions(options, query);
+  const matches = useMemo(() => getSuggestions(options, query), [options, query]);
   const exact = matches.length === 1 && normalize(matches[0].value) === query;
   const showList = open && matches.length > 0 && !exact;
   const listRef = useRef<HTMLUListElement>(null);
@@ -130,4 +131,4 @@ export function LocationCombobox({ value, onChange, options, name, label = "Zona
       </ul>
     </div>
   );
-}
+});

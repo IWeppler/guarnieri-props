@@ -10,7 +10,9 @@ const icons = {
   total: LuLandPlot,
 } satisfies Record<PropertyFactType, typeof LuBath>;
 
-export function PropertyFacts({ property, compact = false }: { property: PropertyListing; compact?: boolean }) {
+export function PropertyFacts({ property, compact = false, catalog = false }: {
+  property: PropertyListing; compact?: boolean; catalog?: boolean;
+}) {
   const facts = keyFacts(property);
   if (!facts.length) return null;
 
@@ -18,9 +20,14 @@ export function PropertyFacts({ property, compact = false }: { property: Propert
     const isLand = property.kind === "terreno" || property.kind === "campo";
     const preferredArea = isLand ? "total" : "covered";
     const secondaryArea = isLand ? "covered" : "total";
-    const visible = facts.some((fact) => fact.type === preferredArea)
+    const summary = facts.some((fact) => fact.type === preferredArea)
       ? facts.filter((fact) => fact.type !== secondaryArea)
       : facts;
+    const visible = catalog
+      ? summary.filter(({ type }) => !["rooms", "garage"].includes(type)).concat(
+        summary.filter(({ type }) => type === "rooms" || type === "garage"),
+      ).slice(0, 3)
+      : summary;
 
     return (
       <ul className="facts" role="list">

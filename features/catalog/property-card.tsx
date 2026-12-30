@@ -24,7 +24,13 @@ export function PhotoOrPlaceholder({ property, path, sizes, priority = false }: 
   return <Image src={photoUrl(path)} alt={"Foto de " + property.title} fill sizes={sizes} preload={priority} />;
 }
 
-export function PropertyCard({ property, priority = false, returnUrl }: { property: PropertyListing; priority?: boolean; returnUrl?: string }) {
+export function PropertyCard({ property, priority = false, returnUrl, compact = false }: {
+  property: PropertyListing; priority?: boolean; returnUrl?: string; compact?: boolean;
+}) {
+  const place = [property.address, property.location].filter(Boolean).join(", ");
+  const price = <p className="card-price">{formatPrice(property.price, property.currency)}
+    {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}
+  </p>;
   return (
     <article id={"propiedad-" + property.id} className={"card" + (property.status !== "disponible" ? " is-closed" : "")}>
       <PropertyPreview photos={previewPhotos(property)} title={property.title} className="card-photo"
@@ -33,12 +39,19 @@ export function PropertyCard({ property, priority = false, returnUrl }: { proper
       <Badges property={property} />
       <Link href={propertyLink(property.slug, returnUrl)} className="card-link">
         <div className="card-body">
-          <p className="card-price">{formatPrice(property.price, property.currency)}
-            {property.operation === "alquiler" && property.price !== null && <small> por mes</small>}
-          </p>
-          <h3>{property.title}</h3>
-          <p className="card-place">{kinds[property.kind]} en {[property.address, property.location].filter(Boolean).join(", ")}</p>
-          <PropertyFacts property={property} compact />
+          {compact ? <>
+            <div className="card-summary">
+              {price}
+              <PropertyFacts property={property} compact catalog />
+            </div>
+            <h3 title={property.title}>{property.title}</h3>
+            <p className="card-place">{kinds[property.kind]} en {place}</p>
+          </> : <>
+            {price}
+            <h3>{property.title}</h3>
+            <p className="card-place">{kinds[property.kind]} en {place}</p>
+            <PropertyFacts property={property} compact />
+          </>}
         </div>
       </Link>
     </article>

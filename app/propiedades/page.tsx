@@ -139,7 +139,7 @@ export default async function Catalog({ searchParams }: PageProps<"/propiedades"
                   <MapResults properties={properties} returnUrl={returnUrl} />
                 </Suspense>
               ) : (
-                <div className="cards">{properties.map((p, i) => <PropertyCard key={p.id} property={p} priority={i < 2} returnUrl={returnUrl} />)}</div>
+                <div className="cards">{properties.map((p, i) => <PropertyCard key={p.id} property={p} priority={i < 2} returnUrl={returnUrl} compact />)}</div>
               )
             ) : (
               <div className="empty catalog-empty">
