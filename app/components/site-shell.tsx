@@ -40,7 +40,7 @@ export function SiteShell({ settings, children, inquiryHref }: { settings: Setti
           </div>
         </div>
         <div className="wrap foot-base">
-          <span>© {new Date().getFullYear()} {settings.name} J.C.</span>
+          <span>© {new Date().getFullYear()} Guarnieri J.C. Inmobiliaria</span>
           <Link href="/login">Acceso del equipo</Link>
           <a href="https://ignacioweppler.dev" target="_blank" rel="noopener">
             Desarrollado por <span className="foot-credit-name">Ignacio Weppler</span>

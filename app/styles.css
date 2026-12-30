@@ -72,7 +72,10 @@ h1, h2, h3 { font-weight: 500; letter-spacing: -.025em; line-height: 1.1; }
 .site-head.is-hidden { transform: translateY(-100%); }
 /* En la portada, mientras está arriba de todo, el encabezado flota sobre la foto. */
 .head-row { position: relative; z-index: 2; display: flex; align-items: center; gap: 2rem; height: var(--head-h); }
-.site-nav { display: flex; gap: 2rem; margin-left: auto; font-size: .95rem; }
+.head-row .brand-mark { width: 46px; height: 46px; }
+.head-row .brand-word { font-size: 1.08rem; }
+.head-row .brand-agent { font-size: .84rem; }
+.site-nav { display: flex; gap: 2rem; margin-left: auto; font-size: 1rem; }
 .site-nav a { color: var(--muted); transition: color .15s; }
 .site-nav a:hover { color: var(--ink); }
 .head-wa { min-height: 38px; padding-inline: 1rem; font-size: .9rem; }
@@ -944,6 +947,9 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
   .head-wa-short { display: inline; }
   .brand-word { font-size: .88rem; }
   .brand-agent { font-size: .72rem; }
+  .head-row .brand-mark { width: 44px; height: 44px; }
+  .head-row .brand-word { font-size: .95rem; }
+  .head-row .brand-agent { font-size: .78rem; }
   .burger { margin-left: auto; }
   .head-wa + .burger { margin-left: 0; }
   .site-head.is-open { background: var(--paper); backdrop-filter: none; border-color: transparent; }
@@ -1041,6 +1047,7 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 
   .brand-lockup { font-size: .95rem; gap: .45rem; }
   .head-row { gap: .5rem; }
   .brand-word { font-size: .8rem; }
+  .head-row .brand-word { font-size: .86rem; }
   .brand-caps { letter-spacing: .04em; }
   .catalog-view-switch a { gap: .2rem; font-size: .83rem; }
   .catalog-order .select-trigger { font-size: .84rem; gap: .25rem; padding-inline: .4rem; }
