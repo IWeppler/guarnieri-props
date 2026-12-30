@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { SiteShell } from "@/app/components/site-shell";
-import { getSettings, ogImage, whatsappLink } from "@/lib/site";
+import { AppraisalPlan } from "@/features/contact/appraisal-plan";
+import { AppraisalRequest } from "@/features/contact/appraisal-request";
+import { AppraisalSteps } from "@/features/contact/appraisal-steps";
+import { getSettings, ogImage } from "@/lib/site";
 
 const title = "Tasaciones inmobiliarias en Marcos Paz";
 const description = "Pedí una tasación para vender o alquilar en Marcos Paz. Conocé qué evaluamos durante la visita y qué información conviene preparar.";
@@ -16,23 +18,44 @@ export const metadata: Metadata = {
 
 export const revalidate = 60;
 
+const factors = [
+  { title: "Ubicación", text: "La cuadra, el entorno y los servicios que tiene cerca." },
+  { title: "Superficie", text: "Los metros del lote y los metros cubiertos." },
+  { title: "Distribución", text: "Cuántos ambientes hay y cómo se conectan." },
+  { title: "Estado", text: "La conservación de la construcción y sus instalaciones." },
+  { title: "Mejoras", text: "Lo que se fue sumando, como una pileta, un quincho o una ampliación." },
+];
+
 export default async function AppraisalsPage() {
   const settings = await getSettings();
-  const inquiry = whatsappLink(settings.whatsapp, "Hola, quiero coordinar una tasación de mi propiedad.");
   return (
     <SiteShell settings={settings}>
-      <section className="wrap block">
-        <div className="prose">
+      <section className="wrap valuation-hero">
+        <div className="valuation-copy">
           <h1>{title}</h1>
-          <p>Si estás pensando en vender o alquilar, visitamos tu propiedad y estimamos su valor a partir de sus características y de lo que se vende y alquila en la zona.</p>
-          <h2>Qué evaluamos en la visita</h2>
-          <p>Revisamos la ubicación, la superficie, la distribución, el estado de conservación y las mejoras. El entorno, los servicios y las propiedades comparables ayudan a poner esos datos en contexto.</p>
-          <h2>Qué conviene tener a mano</h2>
-          <p>Contanos en qué zona está, qué tipo de propiedad es y si querés venderla o alquilarla. Si tenés las medidas, un plano o fotos recientes, también sirven para preparar la visita.</p>
-          <h2>Qué pasa después de la tasación</h2>
-          <p>Si decidís avanzar con Guarnieri, sacamos las fotos, publicamos la propiedad y coordinamos las visitas. También te acompañamos con la documentación hasta la escritura o el contrato.</p>
-          <a className="btn" href={inquiry} target="_blank" rel="noopener">Coordinar una tasación por WhatsApp</a>
-          <p><Link className="text-link" href="/propiedades">Ver propiedades en venta y alquiler</Link></p>
+          <p>Visitamos tu propiedad y estimamos su valor según sus características y lo que se vende y alquila en la zona.</p>
+          <p className="valuation-call">¿Preferís hablar? Llamanos al <a href={"tel:+" + settings.whatsapp}>{settings.phone}</a> o pasá por {settings.address}.</p>
+        </div>
+        <AppraisalRequest whatsapp={settings.whatsapp} />
+      </section>
+
+      <section className="wrap valuation-visit" aria-labelledby="visita-titulo">
+        <AppraisalPlan />
+        <div>
+          <h2 id="visita-titulo">Qué miramos en la visita</h2>
+          <ol className="factors">
+            {factors.map((factor) => (
+              <li key={factor.title}><h3>{factor.title}</h3><p>{factor.text}</p></li>
+            ))}
+          </ol>
+          <p className="valuation-tip">Si tenés un plano, las medidas o fotos recientes, dejalos a mano: ayudan a preparar la visita.</p>
+        </div>
+      </section>
+
+      <section className="appraise valuation-after" aria-labelledby="despues-titulo">
+        <div className="wrap">
+          <h2 id="despues-titulo">De la tasación a la firma</h2>
+          <AppraisalSteps />
         </div>
       </section>
     </SiteShell>

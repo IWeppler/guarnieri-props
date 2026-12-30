@@ -36,9 +36,7 @@ export async function getSettings(): Promise<Settings> {
   return row ? settingsSchema.parse(row) : defaultSettings;
 }
 
-export function whatsappLink(number: string, text?: string) {
-  return "https://wa.me/" + number + (text ? "?text=" + encodeURIComponent(text) : "");
-}
+export { whatsappLink } from "./whatsapp";
 
 export function mapsLink(settings: Settings) {
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(settings.address + ", " + settings.city);

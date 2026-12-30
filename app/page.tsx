@@ -8,6 +8,7 @@ import { HeroStage } from "@/features/catalog/hero-stage";
 import { HeroWindow } from "@/features/catalog/hero-window";
 import { PropertyCard } from "@/features/catalog/property-card";
 import { SearchForm } from "@/features/catalog/search-form";
+import { AppraisalSteps } from "@/features/contact/appraisal-steps";
 import { InquiryForm } from "@/features/contact/inquiry-form";
 import { getSitePhoto } from "@/features/contact/site-photos";
 import { TeamPhoto } from "@/features/contact/team-photo";
@@ -25,13 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: "summary_large_image", title, description, images: [ogImage] },
   };
 }
-
-const appraisalSteps = [
-  { title: "Tasamos", text: "Visitamos la propiedad y te damos un valor según lo que se vende y alquila en la zona." },
-  { title: "Publicamos", text: "Sacamos las fotos y la publicamos en esta web y en nuestro Instagram." },
-  { title: "Mostramos", text: "Atendemos las consultas y coordinamos las visitas con interesados reales." },
-  { title: "Firmamos", text: "Te acompañamos con la documentación hasta la escritura o el contrato." },
-];
 
 export default async function Home() {
   const [settings, showcase, latest, locations, cover] = await Promise.all([getSettings(), getShowcase(), getLatest(), getLocations(), getSitePhoto("portada")]);
@@ -94,14 +88,7 @@ export default async function Home() {
             </div>
           </div>
           <Suspense fallback={null}><TeamPhoto name={settings.name} /></Suspense>
-          <ol className="steps">
-            {appraisalSteps.map((step) => (
-              <li key={step.title}>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </li>
-            ))}
-          </ol>
+          <AppraisalSteps />
         </div>
       </section>
 
