@@ -39,7 +39,6 @@ function pageLink(filters: CatalogFilters, page = 1, map = false) {
   if (filters.currency) params.set("moneda", filters.currency);
   if (filters.maxPrice) params.set("hasta", String(filters.maxPrice));
   if (filters.order) params.set("orden", filters.order);
-  if (filters.includeReserved) params.set("estado", "reservadas");
   for (const amenity of filters.amenities ?? []) params.append("comodidad", amenity);
   if (page > 1) params.set("pagina", String(page));
   if (map) params.set("vista", "mapa");
@@ -57,7 +56,6 @@ function heading(f: CatalogFilters) {
 
 function activeFilters(f: CatalogFilters) {
   const applied: { label: string; remove: Partial<CatalogFilters> }[] = [];
-  if (f.includeReserved) applied.push({ label: "Incluir reservadas", remove: { includeReserved: false } });
   if (f.location) applied.push({ label: f.location, remove: { location: undefined } });
   for (const op of f.operations ?? []) applied.push({ label: operations[op], remove: { operations: f.operations?.filter((o) => o !== op) } });
   for (const kind of f.kinds ?? []) applied.push({ label: kinds[kind], remove: { kinds: f.kinds?.filter((k) => k !== kind) } });
@@ -81,14 +79,14 @@ export default async function Catalog({ searchParams }: PageProps<"/propiedades"
   const page = readPage(typeof params.pagina === "string" ? params.pagina : undefined);
   const mapView = params.vista === "mapa";
   const [settings, { properties, total }, locations, amenities] = await Promise.all([
-    getSettings(), getCatalog(page, filters), getLocations(filters), getAmenityOptions(filters.includeReserved),
+    getSettings(), getCatalog(page, filters), getLocations(filters), getAmenityOptions(),
   ]);
   const hasNext = page * pageSize < total;
   const formattedTotal = new Intl.NumberFormat("es-AR").format(total);
   const resetHref = mapView ? "/propiedades?vista=mapa" : "/propiedades";
   const returnUrl = pageLink(filters, page, mapView);
   const applied = activeFilters(filters);
-  const searchDescription = applied.filter(({ remove }) => !("includeReserved" in remove)).map(({ label }) => label).join(", ");
+  const searchDescription = applied.map(({ label }) => label).join(", ");
   const alertMessage = "Hola, ¿me avisan cuando ingrese una propiedad" +
     (searchDescription ? " con estas características? " + searchDescription : " disponible?");
 
@@ -145,7 +143,7 @@ export default async function Catalog({ searchParams }: PageProps<"/propiedades"
               <div className="empty catalog-empty">
                 <p>{total ? "No hay propiedades en esta página." : "No encontramos propiedades con esos filtros."}</p>
                 <p>{total ? <Link href={pageLink(filters, 1, mapView)}>Volver a la primera página</Link> : <>
-                  <Link href={resetHref}>Ver todas las disponibles</Link> o <a href={whatsappLink(settings.whatsapp, alertMessage)} target="_blank" rel="noopener">pedir un aviso por WhatsApp</a>.
+                  <Link href={resetHref}>Ver todas las propiedades</Link> o <a href={whatsappLink(settings.whatsapp, alertMessage)} target="_blank" rel="noopener">pedir un aviso por WhatsApp</a>.
                 </>}</p>
               </div>
             )}

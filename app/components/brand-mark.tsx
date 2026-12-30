@@ -20,7 +20,7 @@ export function BrandName({ name }: { name: string }) {
   return (
     <span className="brand-name">
       <span className="brand-word"><span className="brand-caps">{first}</span>{rest.length > 0 && " " + rest.join(" ")}</span>
-      <span className="brand-agent">Juan Cruz</span>
+      <span className="brand-agent"><span className="brand-initial">J</span>uan <span className="brand-initial">C</span>ruz</span>
     </span>
   );
 }

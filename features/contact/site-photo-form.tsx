@@ -35,9 +35,9 @@ export function SitePhotoForm({ kind, src, title, hint }: { kind: SitePhotoKind;
     <form {...form} className="form property-form">
       <section className="form-block">
         <h2>{title}</h2>
-        <p className="muted">{hint} Elegí una foto horizontal (JPG, PNG o WebP); si es pesada, se achica sola antes de subir.</p>
+        <p className="muted">{hint} Elegí una foto {kind === "portada-mobile" ? "vertical" : "horizontal"} (JPG, PNG o WebP); si es pesada, se achica sola antes de subir.</p>
         {src && <>
-          <Image src={src} alt="Foto publicada" width={320} height={160} unoptimized className="team-preview" />
+          <Image src={src} alt="Foto publicada" width={kind === "portada-mobile" ? 180 : 320} height={160} unoptimized className="team-preview" />
           <label><span><input type="checkbox" name="remove" /> Quitar la foto publicada</span></label>
         </>}
         <label>Elegir foto

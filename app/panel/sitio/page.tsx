@@ -9,7 +9,9 @@ export const metadata = { title: "Datos del sitio" };
 
 export default async function SiteSettings() {
   await requireAdmin();
-  const [s, coverPhoto, teamPhoto] = await Promise.all([getSettings(), getSitePhoto("portada"), getSitePhoto("equipo")]);
+  const [s, coverPhoto, mobileCoverPhoto, teamPhoto] = await Promise.all([
+    getSettings(), getSitePhoto("portada"), getSitePhoto("portada-mobile"), getSitePhoto("equipo"),
+  ]);
   return (
     <>
       <div className="page-head"><h1>Datos del sitio</h1></div>
@@ -41,6 +43,8 @@ export default async function SiteSettings() {
       </ActionForm>
       <SitePhotoForm kind="portada" src={coverPhoto} title="Foto de portada"
         hint="Es la foto grande de arriba de todo en la página de inicio. Si no cargás una, se usa la de la primera propiedad destacada." />
+      <SitePhotoForm kind="portada-mobile" src={mobileCoverPhoto} title="Foto de portada para celulares"
+        hint="Se muestra en el inicio en pantallas de hasta 820 px. Si no cargás una, se muestra la portada habitual." />
       <SitePhotoForm kind="equipo" src={teamPhoto} title="Foto del equipo o del local" hint="Se publica en Tasaciones." />
     </>
   );

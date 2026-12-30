@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { formatPrice, kinds, previewPhotos, type PropertyListing } from "./data";
 import { FeaturedSlider } from "./featured-slider";
+import { Badges } from "./property-card";
 import { PropertyFacts } from "./property-facts";
 import { PropertyPreview } from "./property-preview";
-
-const opWords = { venta: "en venta", alquiler: "por mes", temporario: "alquiler temporario" } as const;
 
 /** "Propiedades destacadas": carrusel de fotos grandes con precio y datos básicos. */
 export function HeroWindow({ properties }: { properties: PropertyListing[] }) {
@@ -20,10 +19,11 @@ export function HeroWindow({ properties }: { properties: PropertyListing[] }) {
             <PropertyPreview photos={previewPhotos(p)} title={p.title} className="window-photo"
               placeholder={kinds[p.kind]} reveal swipe={false}
               sizes="(max-width: 820px) 86vw, 400px" />
+            <Badges property={p} />
             <Link href={"/propiedades/" + p.slug} className="window-link">
               <div className="window-caption compact-card">
                 <div className="card-summary">
-                  <p className="window-price">{formatPrice(p.price, p.currency)} <span>{p.price === null && p.operation === "alquiler" ? "en alquiler" : opWords[p.operation]}</span></p>
+                  <p className="window-price">{formatPrice(p.price, p.currency)}</p>
                   <PropertyFacts property={p} compact catalog />
                 </div>
                 <h3 className="window-title" title={p.title}>{p.title}</h3>

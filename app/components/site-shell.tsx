@@ -4,7 +4,7 @@ import { Tracker } from "@/features/analytics/tracker";
 import { mapsLink, whatsappLink, type Settings } from "@/lib/site";
 import { demoMode } from "@/lib/supabase";
 import { BrandMark, BrandName } from "./brand-mark";
-import { InstagramIcon } from "./icons";
+import { InstagramIcon, WhatsAppIcon } from "./icons";
 import { ScrollReveals } from "./scroll-reveals";
 import { SiteHeader } from "./site-header";
 
@@ -34,13 +34,13 @@ export function SiteShell({ settings, children, inquiryHref }: { settings: Setti
           </div>
           <div className="foot-col">
             <p className="foot-title">Contacto</p>
-            <a href={wa} target="_blank" rel="noopener">WhatsApp {settings.phone}</a>
+            <a href={wa} target="_blank" rel="noopener" aria-label={"WhatsApp " + settings.phone}><WhatsAppIcon size={15} aria-hidden="true" /> {settings.phone}</a>
             {settings.email && <a href={"mailto:" + settings.email}>{settings.email}</a>}
             {settings.instagram && <a href={"https://www.instagram.com/" + settings.instagram + "/"}><InstagramIcon size={15} /> @{settings.instagram}</a>}
           </div>
         </div>
         <div className="wrap foot-base">
-          <span>© {new Date().getFullYear()} {settings.name}</span>
+          <span>© {new Date().getFullYear()} {settings.name} J.C.</span>
           <Link href="/login">Acceso del equipo</Link>
           <a href="https://ignacioweppler.dev" target="_blank" rel="noopener">
             Desarrollado por <span className="foot-credit-name">Ignacio Weppler</span>

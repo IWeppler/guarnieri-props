@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ClockIcon, InstagramIcon, MailIcon, PinIcon, WhatsAppIcon } from "@/app/components/icons";
+import { ClockIcon, InstagramIcon, PinIcon, WhatsAppIcon } from "@/app/components/icons";
 import { SiteShell } from "@/app/components/site-shell";
 import { getShowcase, getLatest, getLocations } from "@/features/catalog/data";
 import { HeroStage } from "@/features/catalog/hero-stage";
@@ -28,11 +28,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home() {
-  const [settings, showcase, latest, locations, cover] = await Promise.all([getSettings(), getShowcase(), getLatest(), getLocations(), getSitePhoto("portada")]);
+  const [settings, showcase, latest, locations, cover, mobileCover] = await Promise.all([
+    getSettings(), getShowcase(), getLatest(), getLocations(), getSitePhoto("portada"), getSitePhoto("portada-mobile"),
+  ]);
   const featured = showcase[0];
   const shown = new Set(showcase.map((p) => p.id));
   const recent = latest.filter((p) => !shown.has(p.id)).slice(0, 6);
   const place = settings.address + ", " + settings.city;
+  const hours = settings.hours.split(/[·\r\n]+/u).map((line) => line.trim().replace(/(?<=\d)\s+h$/u, "hs")).filter(Boolean);
+  const whatsappPhone = settings.phone
+    ? "+54 " + settings.phone.replace(/^\+54\s*|^54(?=\s)\s*/u, "")
+    : "+" + settings.whatsapp;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "RealEstateAgent",
@@ -52,8 +58,8 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <section className="hero">
-        <HeroStage cover={cover} featured={featured} search={<SearchForm locations={locations} />}>
-          <h1>Tu próximo paso, con confianza.</h1>
+        <HeroStage cover={cover} mobileCover={mobileCover} featured={featured} search={<SearchForm locations={locations} />}>
+          <h1><span>Tu próximo paso,</span>{" "}<span>con confianza.</span></h1>
           <p className="lede">Te acompañamos en cada decisión inmobiliaria.</p>
         </HeroStage>
         <div className="wrap">
@@ -65,7 +71,7 @@ export default async function Home() {
         {recent.length > 0 && <>
           <div className="block-head">
             <h2>Recién ingresadas</h2>
-            <Link href="/propiedades" className="text-link">Ver todas las propiedades</Link>
+            <Link href="/propiedades" className="text-link recent-all">Ver todas las propiedades</Link>
           </div>
           <div className="cards recent-cards">{recent.map((p) => <PropertyCard key={p.id} property={p} compact />)}</div>
         </>}
@@ -98,9 +104,8 @@ export default async function Home() {
           {settings.about && <p className="about">{settings.about}</p>}
           <ul className="contact-list">
             <li><PinIcon size={18} /><a href={mapsLink(settings)}>{place}</a></li>
-            <li><WhatsAppIcon size={18} /><a href={whatsappLink(settings.whatsapp)} target="_blank" rel="noopener">{settings.phone}</a></li>
-            {settings.email && <li><MailIcon size={18} /><a href={"mailto:" + settings.email}>{settings.email}</a></li>}
-            {settings.hours && <li><ClockIcon size={18} /><span>{settings.hours}</span></li>}
+            {hours.length > 0 && <li><ClockIcon size={18} /><span className="contact-hours">{hours.map((line, index) => <span key={index}>{line}</span>)}</span></li>}
+            <li><WhatsAppIcon size={18} /><a href={whatsappLink(settings.whatsapp)} target="_blank" rel="noopener">{whatsappPhone}</a></li>
             {settings.instagram && <li><InstagramIcon size={18} /><a href={"https://www.instagram.com/" + settings.instagram + "/"}>@{settings.instagram}</a></li>}
           </ul>
           <iframe className="map" title={"Mapa: " + place} loading="lazy" referrerPolicy="no-referrer-when-downgrade"

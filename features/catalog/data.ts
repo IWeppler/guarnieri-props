@@ -84,7 +84,6 @@ export type CatalogFilters = {
   currency?: Property["currency"];
   maxPrice?: number;
   order?: "menor" | "mayor" | "recientes";
-  includeReserved?: boolean;
 };
 
 function readChoices<T extends string>(param: string | string[] | undefined, options: Record<T, string>) {
@@ -115,7 +114,6 @@ export function readFilters(params: Record<string, string | string[] | undefined
     currency: currency === "USD" || currency === "ARS" ? currency : undefined,
     maxPrice: (currency === "USD" || currency === "ARS") && maxPrice > 0 ? maxPrice : undefined,
     order: order === "menor" || order === "mayor" || order === "recientes" ? order : undefined,
-    includeReserved: one(params.estado) === "reservadas",
   };
 }
 
@@ -151,8 +149,10 @@ async function publicListings(params: Record<string, string>): Promise<PropertyL
   return readPublicListings(await fetchPublicListings(params));
 }
 
-function statusFilter(includeReserved = false) {
-  return includeReserved ? "in.(disponible,reservada)" : "eq.disponible";
+const catalogStatus = "in.(disponible,reservada)";
+
+function isCatalogStatus(status: Property["status"]) {
+  return status === "disponible" || status === "reservada";
 }
 
 function words(value: string) {
@@ -172,7 +172,7 @@ function containsWords(text: string, parts: string[]) {
 
 function matches(p: Property, f: CatalogFilters) {
   const q = f.q?.toLowerCase();
-  return (p.status === "disponible" || (f.includeReserved === true && p.status === "reservada"))
+  return isCatalogStatus(p.status)
     && (!f.operations?.length || f.operations.includes(p.operation)) && (!f.kinds?.length || f.kinds.includes(p.kind))
     && (!f.currency || p.currency === f.currency)
     && (!f.maxPrice || (p.price !== null && p.price <= f.maxPrice))
@@ -183,7 +183,7 @@ function matches(p: Property, f: CatalogFilters) {
 }
 
 function queryFilters(filters: CatalogFilters) {
-  const params: Record<string, string> = { status: statusFilter(filters.includeReserved) };
+  const params: Record<string, string> = { status: catalogStatus };
   if (filters.currency) params.currency = "eq." + filters.currency;
   if (filters.maxPrice) params.price = "lte." + filters.maxPrice;
   if (filters.operations?.length) params.operation = `in.(${filters.operations.toSorted().join(",")})`;
@@ -260,15 +260,15 @@ async function* readPublishedBatches<T>(columns: string, filters: Record<string,
 }
 
 /** Comodidades del catálogo completo. El filtro usa las etiquetas guardadas en cada ficha. */
-export async function getAmenityOptions(includeReserved = false): Promise<string[]> {
+export async function getAmenityOptions(): Promise<string[]> {
   const options = new Set<string>();
   if (demoMode) {
     for (const property of demoProperties) {
-      if (property.published && matches(property, { includeReserved })) for (const amenity of property.amenities) options.add(amenity);
+      if (property.published && isCatalogStatus(property.status)) for (const amenity of property.amenities) options.add(amenity);
     }
   } else {
     try {
-      for await (const rows of readPublishedBatches<{ amenities: string[] }>("amenities", { status: statusFilter(includeReserved) })) {
+      for await (const rows of readPublishedBatches<{ amenities: string[] }>("amenities", { status: catalogStatus })) {
         for (const row of rows) for (const amenity of row.amenities) options.add(amenity);
       }
     } catch {
@@ -314,7 +314,7 @@ export async function getLocations(filters: CatalogFilters = {}): Promise<{ name
 /** La vidriera prioriza las destacadas con foto. Las demás se muestran por fecha. */
 export async function getShowcase() {
   const pool = demoMode ? [] : await publicListings({
-    order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: "eq.disponible", limit: "12",
+    order: "featured.desc,created_at.desc,id", cover_path: "not.is.null", status: catalogStatus, limit: "12",
   });
   const lead = pool.find((p) => p.featured && (p.kind === "casa" || p.kind === "quinta"));
   const ordered = lead ? [lead, ...pool.filter((p) => p.id !== lead.id)] : pool;
@@ -324,8 +324,8 @@ export async function getShowcase() {
 }
 
 export async function getLatest(limit = 9): Promise<PropertyListing[]> {
-  if (demoMode) return demoProperties.filter((p) => p.published && p.status === "disponible").slice(0, limit);
-  return publicListings({ order: "created_at.desc,id", status: "eq.disponible", limit: String(limit) });
+  if (demoMode) return demoProperties.filter((p) => p.published && isCatalogStatus(p.status)).slice(0, limit);
+  return publicListings({ order: "created_at.desc,id", status: catalogStatus, limit: String(limit) });
 }
 
 /** Busca la ficha por su slug. También acepta el id, para los links viejos que llevaban /propiedades/<id>. */

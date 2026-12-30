@@ -60,7 +60,7 @@ export function CatalogFilterPanel({ filters, locations, amenities, mapView }: {
   const options = [...new Set([...(filters.amenities ?? []), ...amenities])];
   const term = normalize(amenityQuery);
   const filterCount = (filters.amenities?.length ?? 0) + (filters.operations?.length ?? 0) + (filters.kinds?.length ?? 0)
-    + [filters.bedrooms, filters.q, filters.location, filters.currency, filters.includeReserved].filter(Boolean).length;
+    + [filters.bedrooms, filters.q, filters.location, filters.currency].filter(Boolean).length;
   const resetHref = mapView ? "/propiedades?vista=mapa" : "/propiedades";
   const bedroomOptions = [...new Set([1, 2, 3, 4, ...(filters.bedrooms ? [filters.bedrooms] : [])])];
 
@@ -142,12 +142,6 @@ export function CatalogFilterPanel({ filters, locations, amenities, mapView }: {
                 </div>
               </FilterGroup>
             )}
-          </div>
-          <div className="catalog-filter-choices">
-            <label>
-              <input type="checkbox" name="estado" value="reservadas" defaultChecked={filters.includeReserved} />
-              Incluir reservadas
-            </label>
           </div>
           <button type="submit" className="btn">Aplicar filtros</button>
         </Form>
