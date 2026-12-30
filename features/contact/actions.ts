@@ -12,17 +12,30 @@ import { sitePhotos, type SitePhotoKind } from "./site-photos";
 const inquirySchema = z.object({
   name: z.string().trim().min(2).max(90),
   email: z.union([z.email().max(254), z.literal("")]),
-  phone: z.string().trim().max(40).regex(/^[0-9 +()-]*$/),
+  phone: z.string().max(40).refine((phone) => !phone || /\d{6}/.test(phone.replace(/\D/g, ""))),
   message: z.string().trim().min(5).max(2000),
 });
+
+const inquiryErrors: Record<string, string> = {
+  name: "Revisá tu nombre: tiene que tener entre 2 y 90 letras.",
+  email: "Revisá tu correo: tiene que ser como nombre@ejemplo.com, sin acentos ni ñ.",
+  phone: "Revisá tu teléfono: escribí el número con código de área.",
+  message: "Revisá tu mensaje: tiene que tener entre 5 y 2000 caracteres.",
+};
+
+// Al pegar un número (de WhatsApp o Contactos) suelen venir puntos, guiones especiales o caracteres invisibles.
+function cleanPhone(value: FormDataEntryValue | null) {
+  return String(value ?? "").replace(/\p{Cf}/gu, "").replace(/\p{Pd}/gu, "-")
+    .replace(/[^0-9 +()-]/g, " ").replace(/ +/g, " ").trim();
+}
 
 export async function sendInquiry(propertyId: string | null, _: FormResult, form: FormData): Promise<FormResult> {
   if (form.get("website")) return { success: "¡Gracias! Te respondemos a la brevedad." };
   const values = inquirySchema.safeParse({
     name: form.get("name"), email: String(form.get("email") ?? "").trim(),
-    phone: form.get("phone") ?? "", message: form.get("message"),
+    phone: cleanPhone(form.get("phone")), message: form.get("message"),
   });
-  if (!values.success) return { error: "Revisá tu nombre, tu teléfono o correo y el mensaje." };
+  if (!values.success) return { error: inquiryErrors[String(values.error.issues[0]?.path[0])] ?? "Revisá los datos del formulario." };
   if (!values.data.email && !values.data.phone) return { error: "Dejanos un teléfono o un correo para poder responderte." };
   if (demoMode) return { success: "¡Gracias! Te respondemos a la brevedad. (Modo demostración: no se guardó)" };
 
